@@ -1,0 +1,30 @@
+{
+    "name": "AlmediaSDK.AppsFlyer",
+    "rootNamespace": "AlmediaSDK.AppsFlyerIntegration",
+    "references": [
+        "AlmediaSDK",
+        "AppsFlyer"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "ALMEDIA_APPSFLYER_AUTOCAPTURE"
+    ],
+    "versionDefines": [
+        {
+            "name": "appsflyer-unity-plugin",
+            "expression": "[6.15.1,6.18.3]",
+            "define": "ALMEDIA_APPSFLYER_AUTOCAPTURE"
+        },
+        {
+            "name": "com.appsflyer.unity",
+            "expression": "[6.15.1,6.18.3]",
+            "define": "ALMEDIA_APPSFLYER_AUTOCAPTURE"
+        }
+    ],
+    "noEngineReferences": false
+}

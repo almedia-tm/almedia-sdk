@@ -10,7 +10,13 @@ namespace AlmediaSDK
         public static readonly AlmediaPlacementType RewardHub = new AlmediaPlacementType("reward_hub", nameof(RewardHub));
         public static readonly AlmediaPlacementType Banner = new AlmediaPlacementType("banner", nameof(Banner));
 
-        internal static readonly IReadOnlyList<AlmediaPlacementType> All = new[] { Popup, RewardHub, Banner };
+        /// <summary>
+        /// A notification the player tapped. The SDK reports it when a notification opens the link popup
+        /// or starts linking.
+        /// </summary>
+        public static readonly AlmediaPlacementType Notification = new AlmediaPlacementType("notification", nameof(Notification));
+
+        internal static readonly IReadOnlyList<AlmediaPlacementType> All = new[] { Popup, RewardHub, Banner, Notification };
 
         private readonly string _wireName;
         private readonly string _name;

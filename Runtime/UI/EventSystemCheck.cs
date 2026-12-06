@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 
-namespace AlmediaLink.UI
+namespace AlmediaSDK.UI
 {
     internal static class EventSystemCheck
     {

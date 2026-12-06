@@ -23,8 +23,20 @@ namespace AlmediaSDK
         /// <summary>Almedia notifications. The rest of the message stream is untouched.</summary>
         public static readonly AlmediaFeature Notifications = new AlmediaFeature("notifications");
 
+        /// <summary>
+        /// The whole message stream: no polling and no <see cref="Almedia.FetchNotifications"/>.
+        /// <see cref="Almedia.StartNotificationPolling"/> cannot turn it back on.
+        /// </summary>
+        public static readonly AlmediaFeature Messages = new AlmediaFeature("messages");
+
+        /// <summary>
+        /// The Link button: no state and no temporary messages, so <see cref="Almedia.ButtonState"/> stays
+        /// <c>null</c> and the bundled button stays hidden.
+        /// </summary>
+        public static readonly AlmediaFeature LinkButton = new AlmediaFeature("link_button");
+
         /// <summary>Every feature this SDK version knows, in declaration order.</summary>
-        internal static readonly IReadOnlyList<AlmediaFeature> All = new[] { Linking, RewardHub, Offer, Notifications };
+        internal static readonly IReadOnlyList<AlmediaFeature> All = new[] { Linking, RewardHub, Offer, Notifications, Messages, LinkButton };
 
         // Wire string shared with the iOS and Android plugins. Equality compares it.
         private readonly string _wireName;

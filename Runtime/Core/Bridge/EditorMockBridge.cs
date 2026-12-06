@@ -13,23 +13,30 @@ namespace AlmediaSDK.Bridge
         private const float LinkFlowDelay = 0.5f;
         private const float PollDelay = 0.2f;
         private const float ScreenCloseDelay = 0.3f;
+        private const float ShowLinkRequestWindow = 1f;
 
-        private readonly MonoBehaviour _host;
         private readonly List<Coroutine> _scheduled = new List<Coroutine>();
+        private readonly EditorEventValidation _events = new EditorEventValidation();
         private bool _manualMode;
 
         // Models the native "only one in-app screen at a time" guard so the arbitration is
         // exercisable in the editor. Auto-sim only; manual-mode tests drive closes directly.
         private bool _screenOpen;
 
-        // Tracks the last status the mock emitted so Engage() can stand in for native's
-        // state-based routing decision (native, not Unity, owns that switch).
-        private LegacyStatus _lastStatus = LegacyStatus.NotInitialized;
+        private readonly Dictionary<string, AlmediaNotificationAction> _actionable = new Dictionary<string, AlmediaNotificationAction>();
+        private readonly Dictionary<string, AlmediaNotificationAction> _buttonMessages = new Dictionary<string, AlmediaNotificationAction>();
+        private bool _notificationsDisabled;
+        private bool _linkButtonDisabled;
+        private float _lastShowLinkRequestAt = -1f;
+        private int _polls;
+        private int _buttonStates;
+        private bool _rewardClaimed;
 
-        public EditorMockBridge(MonoBehaviour host)
-        {
-            _host = host;
-        }
+        // The last status the mock emitted; the notification action gate reads it.
+        private AlmediaStatus _lastStatus = new AlmediaStatus.NotInitialized();
+
+        // The resolved button state native would hold; null while there is nothing to show.
+        private ButtonStateItem _lastButtonState;
 
         // Flips the bridge into manual mode for the rest of the run. After this, every
         // auto-simulate entry point (Initialize/StartLinking/FetchNotifications/...) is a no-op
@@ -47,6 +54,11 @@ namespace AlmediaSDK.Bridge
         public void Initialize(string json)
         {
             AlmediaLog.Debug("Editor mock: Initialize");
+            var disabled = string.IsNullOrEmpty(json) ? null : JsonUtility.FromJson<InitializeRequest>(json)?.disabledFeatures;
+            _notificationsDisabled = disabled != null && Array.IndexOf(disabled, AlmediaFeature.Notifications.WireName) >= 0;
+            _linkButtonDisabled = disabled != null && Array.IndexOf(disabled, AlmediaFeature.LinkButton.WireName) >= 0;
+            _lastButtonState = null;
+            _rewardClaimed = false;
             if (_manualMode) { AlmediaLog.Debug("Editor mock: manual mode — Initialize is a no-op"); return; }
 
             Schedule(SimulateInitialize());
@@ -58,7 +70,7 @@ namespace AlmediaSDK.Bridge
             if (_manualMode) { AlmediaLog.Debug("Editor mock: manual mode — StartLinking is a no-op"); return; }
             if (_screenOpen) { AlmediaLog.Debug("Editor mock: an in-app screen is already open — StartLinking is a no-op"); return; }
             _screenOpen = true;
-            _host.gameObject.SendMessage("OnScreenPresented", BuildScreenPresentedJson(AlmediaScreen.Linking));
+            AlmediaLinkBridge.Dispatch("OnScreenPresented", BuildScreenPresentedJson(AlmediaScreen.Linking));
             Schedule(SimulateLinkFlow());
         }
 
@@ -78,6 +90,14 @@ namespace AlmediaSDK.Bridge
             SimulateScreenLifecycle(AlmediaScreen.Offer);
         }
 
+        public void ShowBoost(string network, double revenue, string currency, string reward)
+        {
+            AlmediaLog.Debug($"Editor mock: ShowBoost (network={network}, revenue={revenue}, currency={currency}, reward={reward})");
+            if (_manualMode) { AlmediaLog.Debug("Editor mock: manual mode — ShowBoost is a no-op"); return; }
+            if (_screenOpen) { AlmediaLog.Debug("Editor mock: an in-app screen is already open — ShowBoost is a no-op"); return; }
+            SimulateScreenLifecycle(AlmediaScreen.Boost);
+        }
+
         // Simulates native's matched-pair contract: OnScreenPresented synchronously (native
         // commits to presenting before the page loads) and exactly one OnScreenDismissed after
         // ScreenCloseDelay. Callers emit neither for guarded/no-op calls - they must return
@@ -85,28 +105,8 @@ namespace AlmediaSDK.Bridge
         private void SimulateScreenLifecycle(AlmediaScreen screen)
         {
             _screenOpen = true;
-            _host.gameObject.SendMessage("OnScreenPresented", BuildScreenPresentedJson(screen));
+            AlmediaLinkBridge.Dispatch("OnScreenPresented", BuildScreenPresentedJson(screen));
             Schedule(SimulateScreenDismiss(screen));
-        }
-
-        public void Engage()
-        {
-            AlmediaLog.Debug("Editor mock: Engage");
-            if (_manualMode) { AlmediaLog.Debug("Editor mock: manual mode — Engage is a no-op"); return; }
-
-            // Stands in for native's routing decision, keyed off the last emitted status.
-            switch (_lastStatus)
-            {
-                case LegacyStatus.Eligible:
-                    StartLinking(AlmediaPlacementType.Popup);
-                    break;
-                case LegacyStatus.Linked:
-                    ShowRewardHub();
-                    break;
-                default:
-                    AlmediaLog.Debug($"Editor mock: Engage is a no-op in status {_lastStatus}");
-                    break;
-            }
         }
 
         public void FetchNotifications()
@@ -126,36 +126,181 @@ namespace AlmediaSDK.Bridge
             AlmediaLog.Debug("Editor mock: StopNotificationPolling");
         }
 
-        public void TrackPromoLoad(PromoState state) => AlmediaLog.Debug($"Editor mock: TrackPromoLoad state={state.ToNativeString()}");
-        public void TrackPromoClick(PromoState state) => AlmediaLog.Debug($"Editor mock: TrackPromoClick state={state.ToNativeString()}");
-        public void TrackPopupShow() => AlmediaLog.Debug("Editor mock: TrackPopupShow");
-        public void TrackPopupDismiss() => AlmediaLog.Debug("Editor mock: TrackPopupDismiss");
-        public void TrackPopupCtaClick() => AlmediaLog.Debug("Editor mock: TrackPopupCtaClick");
+        public void TrackPromoLoad(string promoJson) => AlmediaLog.Debug($"Editor mock: TrackPromoLoad {promoJson}");
+        public void TrackPopupShow(string popup) => AlmediaLog.Debug($"Editor mock: TrackPopupShow (popup={popup})");
+        public void TrackPopupDismiss(string popup) => AlmediaLog.Debug($"Editor mock: TrackPopupDismiss (popup={popup})");
+        public void TrackPopupCtaClick(string popup) => AlmediaLog.Debug($"Editor mock: TrackPopupCtaClick (popup={popup})");
         public void TrackNotificationsShow(string notificationIdsJson) => AlmediaLog.Debug($"Editor mock: TrackNotificationsShow {notificationIdsJson}");
         public void TrackNotificationClick(string notificationId) => AlmediaLog.Debug($"Editor mock: TrackNotificationClick id={notificationId}");
-        public void TrackInGameRewardGrantDelivered(string grantId) => AlmediaLog.Debug($"Editor mock: TrackInGameRewardGrantDelivered id={grantId}");
-        public void NotifyPlayerQuitting() => AlmediaLog.Debug("Editor mock: NotifyPlayerQuitting");
-
-        // === Emit primitives — test hooks reachable via AlmediaLinkEditorMock facade ===
-        // Each builds the JSON shape the native plugin would send and dispatches via the
-        // same gameObject.SendMessage path the SimulateX coroutines use; that path is
-        // synchronous on the calling frame.
-
-        internal void EmitStatus(LegacyStatus status, string reason = null,
-            bool? canShowRewardHub = null, bool? canShowOffer = null)
+        public void TrackButtonNotificationsShow(string notificationIdsJson) => AlmediaLog.Debug($"Editor mock: TrackButtonNotificationsShow {notificationIdsJson}");
+        public void Track(string json)
         {
-            _lastStatus = status;
-
-            bool linked = status == LegacyStatus.Linked;
-            SendStatus(StatusToNative(status), reason, canShowRewardHub ?? linked, canShowOffer ?? linked);
+            AlmediaLog.Debug($"Editor mock: Track {WithoutReceipt(json)}");
+            Validate("an event", () => _events.Track(json));
         }
+
+        private static void Validate(string what, Action validation)
+        {
+            try
+            {
+                validation();
+            }
+            catch (Exception failure)
+            {
+                FailureReport.Bug($"Editor mock: dropping {what} the Editor validation failed on", failure);
+            }
+        }
+
+        // A store receipt is a purchase credential: never in a log, as on device.
+        private static string WithoutReceipt(string json)
+        {
+            EventRequest request;
+            try { request = JsonUtility.FromJson<EventRequest>(json); }
+            catch (ArgumentException) { return json; }
+            if (request == null || (string.IsNullOrEmpty(request.receiptToken) && string.IsNullOrEmpty(request.receiptSignature))) return json;
+            if (!string.IsNullOrEmpty(request.receiptToken)) request.receiptToken = "<redacted>";
+            if (!string.IsNullOrEmpty(request.receiptSignature)) request.receiptSignature = "<redacted>";
+            return JsonUtility.ToJson(request);
+        }
+
+        public void SetGlobalEventParam(string key, string type, string value)
+        {
+            AlmediaLog.Debug($"Editor mock: SetGlobalEventParam {key}={value} ({type})");
+            Validate("a global param", () => _events.SetGlobal(key, type, value));
+        }
+
+        public void RemoveGlobalEventParam(string key)
+        {
+            AlmediaLog.Debug($"Editor mock: RemoveGlobalEventParam {key}");
+            _events.RemoveGlobal(key);
+        }
+
+        public void ClearGlobalEventParams()
+        {
+            AlmediaLog.Debug("Editor mock: ClearGlobalEventParams");
+            _events.ClearGlobals();
+        }
+
+        public void ActivateAdjustAutoCapture() => AlmediaLog.Info("Editor mock: native Adjust capture runs on device builds only - nothing is captured in the Editor.");
+
+        public void PerformNotificationAction(string notificationId)
+        {
+            AlmediaLog.Debug($"Editor mock: PerformNotificationAction id={notificationId}");
+            if (_manualMode) { AlmediaLog.Debug("Editor mock: manual mode — PerformNotificationAction is a no-op"); return; }
+            if (notificationId == null || !_actionable.TryGetValue(notificationId, out var action))
+            {
+                AlmediaLog.Warning($"Editor mock: PerformNotificationAction ignored - no actionable notification '{notificationId}'");
+                return;
+            }
+            if (_notificationsDisabled) { AlmediaLog.Debug("Editor mock: notifications are disabled — PerformNotificationAction is a no-op"); return; }
+            RouteAction(action, "PerformNotificationAction");
+        }
+
+        public void PerformButtonAction(string presentationId)
+        {
+            AlmediaLog.Debug($"Editor mock: PerformButtonAction id={presentationId}");
+            if (_manualMode) { AlmediaLog.Debug("Editor mock: manual mode — PerformButtonAction is a no-op"); return; }
+            if (_lastButtonState == null)
+            {
+                AlmediaLog.Warning("Editor mock: PerformButtonAction ignored - the button has no state");
+                return;
+            }
+            if (presentationId != _lastButtonState.presentationId)
+                AlmediaLog.Debug($"Editor mock: PerformButtonAction for '{presentationId}' while holding '{_lastButtonState.presentationId}' — performing the held state");
+            if (_linkButtonDisabled) { AlmediaLog.Debug("Editor mock: the link button is disabled — PerformButtonAction is a no-op"); return; }
+            if (_lastStatus is AlmediaStatus.NotInitialized || _lastStatus is AlmediaStatus.Disabled)
+            {
+                AlmediaLog.Debug($"Editor mock: no Link button in status {_lastStatus} — PerformButtonAction is a no-op");
+                return;
+            }
+
+            var action = AlmediaNotificationAction.FromWire(_lastButtonState.actionType, _lastButtonState.actionUrl) ?? DefaultButtonAction();
+            RouteAction(action, "PerformButtonAction");
+        }
+
+        public void PerformButtonNotificationAction(string notificationId)
+        {
+            AlmediaLog.Debug($"Editor mock: PerformButtonNotificationAction id={notificationId}");
+            if (_manualMode) { AlmediaLog.Debug("Editor mock: manual mode — PerformButtonNotificationAction is a no-op"); return; }
+            if (notificationId == null || !_buttonMessages.TryGetValue(notificationId, out var action))
+            {
+                AlmediaLog.Warning($"Editor mock: PerformButtonNotificationAction ignored - no button notification '{notificationId}'");
+                return;
+            }
+            if (_linkButtonDisabled) { AlmediaLog.Debug("Editor mock: the link button is disabled — PerformButtonNotificationAction is a no-op"); return; }
+            RouteAction(action ?? DefaultButtonAction(), "PerformButtonNotificationAction");
+        }
+
+        private AlmediaNotificationAction DefaultButtonAction()
+        {
+            if (_lastStatus == null) return null;
+            if (_lastStatus.CanShowLink) return new AlmediaNotificationAction.ShowLink();
+            if (_lastStatus.CanShowRewardHub) return new AlmediaNotificationAction.ShowRewardHub();
+            return null;
+        }
+
+        // Stands in for native's routing with its guards.
+        private void RouteAction(AlmediaNotificationAction action, string call)
+        {
+            if (action == null) { AlmediaLog.Debug($"Editor mock: {call} has nothing to do in status {_lastStatus}"); return; }
+            if (_screenOpen) { AlmediaLog.Debug($"Editor mock: an in-app screen is already open — {call} is a no-op"); return; }
+            switch (action)
+            {
+                case AlmediaNotificationAction.ShowRewardHub _:
+                    if (_lastStatus != null && _lastStatus.CanShowRewardHub) SimulateScreenLifecycle(AlmediaScreen.RewardHub);
+                    else AlmediaLog.Debug($"Editor mock: {action} requires the reward hub, current status is {_lastStatus} — no-op");
+                    return;
+                case AlmediaNotificationAction.ShowOffer _:
+                    if (_lastStatus != null && _lastStatus.CanShowOffer) SimulateScreenLifecycle(AlmediaScreen.Offer);
+                    else AlmediaLog.Debug($"Editor mock: {action} requires an offer, current status is {_lastStatus} — no-op");
+                    return;
+                case AlmediaNotificationAction.ShowLink _:
+                    RequestShowLink(action);
+                    return;
+            }
+            // Any status but Disabled, as on native: the backend decides who gets a page action.
+            if (_lastStatus is AlmediaStatus.Disabled) { AlmediaLog.Debug($"Editor mock: {call} while the SDK is disabled — no-op"); return; }
+            if (action is AlmediaNotificationAction.OpenBrowser)
+            {
+                AlmediaLog.Debug($"Editor mock: {action} would be handed to the system");
+                return;
+            }
+            SimulateScreenLifecycle(AlmediaScreen.Notification);
+        }
+
+        // Native has no popup: it gates and counts the tap, then asks Unity for the popup. A second
+        // request within the window is the double tap native swallows.
+        private void RequestShowLink(AlmediaNotificationAction action)
+        {
+            if (!(_lastStatus is AlmediaStatus.Eligible))
+            {
+                AlmediaLog.Debug($"Editor mock: {action} requires an eligible status, current status is {_lastStatus} — no-op");
+                return;
+            }
+            float now = Time.realtimeSinceStartup;
+            if (_lastShowLinkRequestAt >= 0 && now - _lastShowLinkRequestAt < ShowLinkRequestWindow)
+            {
+                AlmediaLog.Debug($"Editor mock: {action} requested again within {ShowLinkRequestWindow}s — no-op");
+                return;
+            }
+            _lastShowLinkRequestAt = now;
+            AlmediaLog.Debug($"Editor mock: {action} counts the tap and asks Unity for the link popup");
+            AlmediaLinkBridge.Dispatch("OnShowLinkRequested", "{}");
+        }
+
+        public void TrackInGameRewardGrantDelivered(string grantId) => AlmediaLog.Debug($"Editor mock: TrackInGameRewardGrantDelivered id={grantId}");
+        public void TrackProgressDelivered(string progressId) => AlmediaLog.Debug($"Editor mock: TrackProgressDelivered id={progressId}");
+        public void TrackTaskCompletedDelivered(string completionId) => AlmediaLog.Debug($"Editor mock: TrackTaskCompletedDelivered id={completionId}");
+        public void TrackBalanceChangedDelivered(string changeId) => AlmediaLog.Debug($"Editor mock: TrackBalanceChangedDelivered id={changeId}");
+        public void NotifyPlayerQuitting() => AlmediaLog.Debug("Editor mock: NotifyPlayerQuitting");
+        public bool ReportFailure(string kind, string tag, string message, string errorClass, string detail) => false;
+
+        // === Emit primitives — test hooks reachable via AlmediaEditorMock ===
+        // Each builds the JSON shape the native plugin would send and dispatches it
+        // synchronously through AlmediaLinkBridge.Dispatch, where native callbacks arrive.
 
         internal void EmitStatus(AlmediaStatus status)
-        {
-            var wire = (status ?? new AlmediaStatus.NotInitialized()).ToWire();
-            StatusExtensions.TryFromString(wire.status, out _lastStatus);
-            SendStatus(wire.status, wire.reason, wire.canShowRewardHub, wire.canShowOffer);
-        }
+            => SendStatusChanged(status ?? new AlmediaStatus.NotInitialized());
 
         internal void EmitError(AlmediaErrorCode code, string message)
         {
@@ -164,7 +309,7 @@ namespace AlmediaSDK.Bridge
                 code = (code ?? AlmediaErrorCode.Unknown).WireName,
                 message = message ?? ""
             });
-            _host.gameObject.SendMessage("OnError", json);
+            AlmediaLinkBridge.Dispatch("OnError", json);
         }
 
         internal void EmitLinkCompleted()
@@ -173,21 +318,60 @@ namespace AlmediaSDK.Bridge
             {
                 linkedAt = DateTime.UtcNow.ToString("o")
             });
-            _host.gameObject.SendMessage("OnLinkCompleted", json);
+            AlmediaLinkBridge.Dispatch("OnLinkCompleted", json);
         }
 
         internal void EmitNotifications(NotificationItem[] items)
         {
-            var json = JsonUtility.ToJson(new NotificationsReceivedResponse
+            items = items ?? Array.Empty<NotificationItem>();
+            foreach (var item in items)
             {
-                notifications = items ?? Array.Empty<NotificationItem>()
-            });
-            _host.gameObject.SendMessage("OnNotifications", json);
+                if (item == null || string.IsNullOrEmpty(item.id)) continue;
+                AlmediaNotificationAction action = null;
+                try
+                {
+                    action = AlmediaNotificationAction.FromWire(item.actionType, item.actionUrl);
+                }
+                catch (FormatException)
+                {
+                }
+                if (action != null) _actionable[item.id] = action;
+            }
+            var json = JsonUtility.ToJson(new NotificationsReceivedResponse { notifications = items });
+            AlmediaLinkBridge.Dispatch("OnNotifications", json);
+        }
+
+        // A null state is the clear: the wire carries no state key.
+        internal void EmitButtonState(ButtonStateItem state)
+        {
+            _lastButtonState = state;
+            var json = state == null
+                ? "{\"hasState\":false}"
+                : JsonUtility.ToJson(new ButtonStateChangedResponse { hasState = true, state = state });
+            AlmediaLinkBridge.Dispatch("OnButtonStateChanged", json);
+        }
+
+        internal void EmitButtonNotifications(ButtonNotificationItem[] items)
+        {
+            items = items ?? Array.Empty<ButtonNotificationItem>();
+            foreach (var item in items)
+            {
+                if (item == null || string.IsNullOrEmpty(item.id)) continue;
+                try
+                {
+                    _buttonMessages[item.id] = AlmediaNotificationAction.FromWire(item.actionType, item.actionUrl);
+                }
+                catch (FormatException)
+                {
+                }
+            }
+            var json = JsonUtility.ToJson(new ButtonNotificationsResponse { notifications = items });
+            AlmediaLinkBridge.Dispatch("OnButtonNotifications", json);
         }
 
         internal void EmitInGameRewardGrant(InGameRewardGrantResponse response)
         {
-            _host.gameObject.SendMessage("OnInGameRewardGrantRequested", JsonUtility.ToJson(response));
+            AlmediaLinkBridge.Dispatch("OnInGameRewardGrantRequested", JsonUtility.ToJson(response));
         }
 
         // A null snapshot is the clear. Hand-built so the wire matches native exactly: no progress key.
@@ -196,27 +380,27 @@ namespace AlmediaSDK.Bridge
             var json = snapshot == null
                 ? "{\"hasProgress\":false}"
                 : JsonUtility.ToJson(new ProgressUpdatedResponse { hasProgress = true, progress = snapshot });
-            _host.gameObject.SendMessage("OnProgressUpdated", json);
+            AlmediaLinkBridge.Dispatch("OnProgressUpdated", json);
         }
 
         internal void EmitTaskCompleted(TaskCompletedResponse response)
         {
-            _host.gameObject.SendMessage("OnTaskCompleted", JsonUtility.ToJson(response));
+            AlmediaLinkBridge.Dispatch("OnTaskCompleted", JsonUtility.ToJson(response));
         }
 
         internal void EmitBalanceChanged(BalanceChangedResponse response)
         {
-            _host.gameObject.SendMessage("OnBalanceChanged", JsonUtility.ToJson(response));
+            AlmediaLinkBridge.Dispatch("OnBalanceChanged", JsonUtility.ToJson(response));
         }
 
         internal void EmitScreenPresented(AlmediaScreen screen)
         {
-            _host.gameObject.SendMessage("OnScreenPresented", BuildScreenPresentedJson(screen));
+            AlmediaLinkBridge.Dispatch("OnScreenPresented", BuildScreenPresentedJson(screen));
         }
 
         internal void EmitScreenDismissed(AlmediaScreen screen, AlmediaInAppScreenResult result)
         {
-            _host.gameObject.SendMessage("OnScreenDismissed", BuildScreenDismissedJson(screen, result));
+            AlmediaLinkBridge.Dispatch("OnScreenDismissed", BuildScreenDismissedJson(screen, result));
         }
 
         internal void EmitNativeLog(AlmediaLogLevel level, string message)
@@ -226,7 +410,7 @@ namespace AlmediaSDK.Bridge
                 level = (level ?? AlmediaLogLevel.Debug).WireName,
                 message = message ?? ""
             });
-            _host.gameObject.SendMessage("OnNativeLog", json);
+            AlmediaLinkBridge.Dispatch("OnNativeLog", json);
         }
 
         // === Coroutine scheduling with safe cleanup ===
@@ -249,7 +433,7 @@ namespace AlmediaSDK.Bridge
                 completed = true;
                 if (handle != null) _scheduled.Remove(handle);
             };
-            handle = _host.StartCoroutine(Wrap(routine, removeSelf));
+            handle = CoroutineRunner.Run(Wrap(routine, removeSelf));
             if (!completed) _scheduled.Add(handle);
         }
 
@@ -270,22 +454,43 @@ namespace AlmediaSDK.Bridge
             var snapshot = _scheduled.ToArray();
             _scheduled.Clear();
             foreach (var c in snapshot)
-                if (c != null) _host.StopCoroutine(c);
+                CoroutineRunner.Stop(c);
         }
 
         private IEnumerator SimulateInitialize()
         {
-            yield return new WaitForSeconds(StatusTransitionDelay);
-            SendStatusChanged("eligible");
+            yield return new WaitForSecondsRealtime(StatusTransitionDelay);
+            SendStatusChanged(new AlmediaStatus.Eligible());
         }
 
         private IEnumerator SimulateScreenDismiss(AlmediaScreen screen)
         {
-            yield return new WaitForSeconds(ScreenCloseDelay);
+            bool claims = screen == AlmediaScreen.RewardHub && IsRewardReady(_lastButtonState);
+            yield return new WaitForSecondsRealtime(ScreenCloseDelay);
             _screenOpen = false;
-            _host.gameObject.SendMessage("OnScreenDismissed",
+            AlmediaLinkBridge.Dispatch("OnScreenDismissed",
                 BuildScreenDismissedJson(screen, new AlmediaInAppScreenResult.Completed()));
+            if (claims) yield return SimulateClaim();
         }
+
+        // The player claims the ready reward in the reward hub; the poll after the hub closes
+        // brings what the backend answers: Reward received, the next goal, and a state without CLAIM.
+        private IEnumerator SimulateClaim()
+        {
+            yield return new WaitForSecondsRealtime(PollDelay);
+            _rewardClaimed = true;
+            if (_linkButtonDisabled || !(_lastStatus is AlmediaStatus.Linked)) yield break;
+            _polls++;
+            EmitButtonState(MockNextGoalState());
+            EmitButtonNotifications(new[]
+            {
+                MockBubble(_polls, "Reward received", "{reward} {inGameReward} added to your balance", AlmediaButtonIcon.Coin, AlmediaButtonEffect.Coins, "received"),
+                MockBubble(_polls, "Complete level 3", "Get {reward}", AlmediaButtonIcon.Coin, "", "next-goal")
+            });
+        }
+
+        private static bool IsRewardReady(ButtonStateItem state)
+            => state != null && state.indicator == AlmediaButtonIndicator.Check;
 
         // Models the WEBVIEW linking strategy so pause/resume wiring is exercisable in the
         // editor (production configured with the system-browser strategy fires no pair for
@@ -294,63 +499,156 @@ namespace AlmediaSDK.Bridge
         // OnScreenDismissed, then the outcome link callback.
         private IEnumerator SimulateLinkFlow()
         {
-            yield return new WaitForSeconds(LinkFlowDelay);
-            SendStatusChanged("linked");
+            yield return new WaitForSecondsRealtime(LinkFlowDelay);
+            _rewardClaimed = false;
+            SendStatusChanged(new AlmediaStatus.Linked(true, true));
 
             _screenOpen = false;
-            _host.gameObject.SendMessage("OnScreenDismissed",
+            AlmediaLinkBridge.Dispatch("OnScreenDismissed",
                 BuildScreenDismissedJson(AlmediaScreen.Linking, new AlmediaInAppScreenResult.Completed()));
 
-            yield return new WaitForSeconds(StatusTransitionDelay);
+            yield return new WaitForSecondsRealtime(StatusTransitionDelay);
             var json = JsonUtility.ToJson(new LinkCompletedResponse
             {
                 linkedAt = DateTime.UtcNow.ToString("o")
             });
-            _host.gameObject.SendMessage("OnLinkCompleted", json);
+            AlmediaLinkBridge.Dispatch("OnLinkCompleted", json);
 
-            // The first poll after linking brings the first snapshot.
-            yield return new WaitForSeconds(PollDelay);
+            // The first poll after linking brings the first snapshots.
+            yield return new WaitForSecondsRealtime(PollDelay);
             EmitProgress(MockSnapshot());
+            if (!_linkButtonDisabled)
+            {
+                EmitButtonState(MockRewardReadyState());
+                EmitButtonNotifications(new[] { MockBubble(++_polls, "Reward ready", "{reward} ready to claim", AlmediaButtonIcon.Coin, AlmediaButtonEffect.Coins) });
+            }
         }
 
         private IEnumerator SimulatePollNotifications()
         {
-            yield return new WaitForSeconds(PollDelay);
-            var response = new NotificationsReceivedResponse
+            yield return new WaitForSecondsRealtime(PollDelay);
+            _polls++;
+            EmitNotifications(new[]
             {
-                notifications = new[]
+                new NotificationItem
                 {
-                    new NotificationItem
-                    {
-                        id = "mock-1",
-                        title = "Mock Reward",
-                        message = "You earned a mock reward!",
-                        timestamp = DateTime.UtcNow.AddMinutes(-5).ToString("o"),
-                        type = "popup"
-                    },
-                    new NotificationItem
-                    {
-                        id = "mock-2",
-                        title = "Level Complete",
-                        message = "You completed level 3!",
-                        timestamp = DateTime.UtcNow.AddHours(-1).ToString("o"),
-                        type = "tray"
-                    },
-                    new NotificationItem
-                    {
-                        id = "mock-3",
-                        title = "Daily Bonus",
-                        message = "Claim your $0.25 daily bonus!",
-                        timestamp = DateTime.UtcNow.ToString("o"),
-                        type = "popup"
-                    }
+                    id = $"mock-{_polls}-1",
+                    title = "Mock Reward",
+                    message = "You earned a mock reward!",
+                    timestamp = DateTime.UtcNow.AddMinutes(-5).ToString("o"),
+                    type = "popup"
+                },
+                new NotificationItem
+                {
+                    id = $"mock-{_polls}-2",
+                    title = "Level Complete",
+                    message = "You completed level 3!",
+                    timestamp = DateTime.UtcNow.AddHours(-1).ToString("o"),
+                    type = "tray",
+                    actionType = new AlmediaNotificationAction.OpenBrowser("https://freecash.com/").WireType,
+                    actionUrl = "https://freecash.com/"
+                },
+                new NotificationItem
+                {
+                    id = $"mock-{_polls}-3",
+                    title = "Daily Bonus",
+                    message = "Claim your $0.25 daily bonus!",
+                    timestamp = DateTime.UtcNow.ToString("o"),
+                    type = "popup",
+                    actionType = new AlmediaNotificationAction.OpenWebview("https://freecash.com/").WireType,
+                    actionUrl = "https://freecash.com/"
                 }
-            };
-            _host.gameObject.SendMessage("OnNotifications", JsonUtility.ToJson(response));
+            });
 
-            // On device the snapshot rides every messages answer.
+            // On device the snapshots ride every messages answer.
             EmitProgress(MockSnapshot());
+            if (_lastStatus is AlmediaStatus.Linked && !_linkButtonDisabled)
+            {
+                EmitButtonState(_rewardClaimed ? MockNextGoalState() : MockRewardReadyState());
+                EmitButtonNotifications(new[]
+                {
+                    MockBubble(_polls, "Next goal: level 10", "Earn {reward} and {inGameReward}", AlmediaButtonIcon.Coin, ""),
+                    MockBanner(_polls, "Welcome back", "{reward} are waiting for you")
+                });
+            }
         }
+
+        // Mirrors fc-backend LINK_BUTTON_STATE_DEFAULTS, the /config linkButton.defaults native resolves for the current status.
+        private void EmitDefaultButtonState()
+        {
+            if (_linkButtonDisabled) return;
+            switch (_lastStatus)
+            {
+                case AlmediaStatus.Eligible _:
+                    EmitButtonState(new ButtonStateItem
+                    {
+                        presentationId = "default:eligible",
+                        source = AlmediaButtonStateSource.Default.WireName,
+                        indicator = AlmediaButtonIndicator.Lock,
+                        actionType = "showLink"
+                    });
+                    break;
+                case AlmediaStatus.Linked _:
+                    EmitButtonState(new ButtonStateItem
+                    {
+                        presentationId = "default:linked",
+                        source = AlmediaButtonStateSource.Default.WireName,
+                        actionType = "showRewardHub"
+                    });
+                    break;
+                default:
+                    EmitButtonState(null);
+                    break;
+            }
+        }
+
+        // Gazebo's buttonState template (src/messages/builders.ts defaultButtonState).
+        private ButtonStateItem MockRewardReadyState() => new ButtonStateItem
+        {
+            presentationId = $"mock-state-{++_buttonStates}",
+            source = AlmediaButtonStateSource.Snapshot.WireName,
+            timestamp = DateTime.UtcNow.ToString("o"),
+            indicator = AlmediaButtonIndicator.Check,
+            badge = "CLAIM",
+            actionType = "showRewardHub"
+        };
+
+        private ButtonStateItem MockNextGoalState() => new ButtonStateItem
+        {
+            presentationId = $"mock-state-{++_buttonStates}",
+            source = AlmediaButtonStateSource.Snapshot.WireName,
+            timestamp = DateTime.UtcNow.ToString("o"),
+            actionType = "showRewardHub"
+        };
+
+        private static ButtonNotificationItem MockBubble(int poll, string headline, string body, string icon, string effect, string slot = "bubble") => new ButtonNotificationItem
+        {
+            id = $"mock-{poll}-{slot}",
+            timestamp = DateTime.UtcNow.ToString("o"),
+            display = AlmediaButtonDisplay.Bubble,
+            icon = icon,
+            headline = headline,
+            bodyTemplate = body,
+            hasReward = true,
+            reward = MockPoints(20, "0.18", "0.20"),
+            hasInGameReward = true,
+            inGameReward = new InGameRewardItem { amount = 1000, code = "coins" },
+            effect = effect,
+            actionType = "showRewardHub"
+        };
+
+        private static ButtonNotificationItem MockBanner(int poll, string headline, string body) => new ButtonNotificationItem
+        {
+            id = $"mock-{poll}-banner",
+            timestamp = DateTime.UtcNow.ToString("o"),
+            display = AlmediaButtonDisplay.Banner,
+            icon = AlmediaButtonIcon.Link,
+            headline = headline,
+            bodyTemplate = body,
+            hasReward = true,
+            reward = MockPoints(1250, "1.15", "1.25"),
+            actionType = "showRewardHub"
+        };
 
         // Fresh id and timestamp each time, so it is always the strictly newer snapshot native would push.
         private static ProgressResponse MockSnapshot() => new ProgressResponse
@@ -396,24 +694,28 @@ namespace AlmediaSDK.Bridge
             inUsd = new MoneyItem { amount = usd, currency = "USD" }
         };
 
-        private void SendStatusChanged(string status)
+        private void SendStatusChanged(AlmediaStatus status)
         {
-            if (StatusExtensions.TryFromString(status, out var parsed)) _lastStatus = parsed;
-            bool linked = _lastStatus == LegacyStatus.Linked;
-            SendStatus(status, null, linked, linked);
+            _lastStatus = status;
+            var wire = status.ToWire();
+            SendStatus(wire.status, wire.reason, wire.canShowLink, wire.canShowRewardHub, wire.canShowOffer, wire.canShowBoost);
+            // Native announces no button state for the reset of a re-initialization.
+            if (!(status is AlmediaStatus.NotInitialized)) EmitDefaultButtonState();
         }
 
         // Reproduces the native wire shape for a status callback: the reason field appears only
         // when native has one to report, while the availability fields always ride along.
-        private void SendStatus(string status, string reason, bool canShowRewardHub, bool canShowOffer)
+        private void SendStatus(string status, string reason, bool canShowLink, bool canShowRewardHub, bool canShowOffer, bool canShowBoost)
         {
             var reasonPart = reason == null ? "" : $"\"reason\":\"{EscapeJson(reason)}\",";
             var json = "{" +
                 $"\"status\":\"{EscapeJson(status)}\",{reasonPart}" +
+                $"\"canShowLink\":{(canShowLink ? "true" : "false")}," +
                 $"\"canShowRewardHub\":{(canShowRewardHub ? "true" : "false")}," +
-                $"\"canShowOffer\":{(canShowOffer ? "true" : "false")}" +
+                $"\"canShowOffer\":{(canShowOffer ? "true" : "false")}," +
+                $"\"canShowBoost\":{(canShowBoost ? "true" : "false")}" +
                 "}";
-            _host.gameObject.SendMessage("OnStatusChanged", json);
+            AlmediaLinkBridge.Dispatch("OnStatusChanged", json);
         }
 
         internal static string BuildScreenPresentedJson(AlmediaScreen screen)
@@ -450,20 +752,6 @@ namespace AlmediaSDK.Bridge
             return escaped.ToString();
         }
 
-        // Reverse map of StatusExtensions.TryFromString. The two must stay in sync.
-        private static string StatusToNative(LegacyStatus status)
-        {
-            switch (status)
-            {
-                case LegacyStatus.NotInitialized: return "notInitialized";
-                case LegacyStatus.Eligible: return "eligible";
-                case LegacyStatus.Linked: return "linked";
-                case LegacyStatus.NotAvailable: return "notAvailable";
-                case LegacyStatus.Blocked: return "blocked";
-                case LegacyStatus.Disabled: return "disabled";
-                default: throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown LegacyStatus value; add a reverse mapping in EditorMockBridge.");
-            }
-        }
     }
 }
 #endif

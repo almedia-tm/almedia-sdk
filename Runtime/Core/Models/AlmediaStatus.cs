@@ -3,29 +3,61 @@ using System;
 namespace AlmediaSDK
 {
     /// <summary>
-    /// The player's status. Each case carries its own data. Read it from <see cref="Almedia.Status"/>
-    /// and observe changes through <see cref="Almedia.OnStatusChanged"/>.
-    /// Keep a default branch when you switch on it: a later version can add cases.
+    /// The player's status. Each case carries its own data, and every case tells what can open. Read it from <see cref="Almedia.Status"/> and observe changes through
+    /// <see cref="Almedia.OnStatusChanged"/>. Keep a default branch when you switch on it: a later
+    /// version can add cases.
     /// </summary>
     /// <example>
     /// <code>
-    /// switch (Almedia.Status)
-    /// {
-    ///     case AlmediaStatus.Eligible:
-    ///         ShowLinkButton();
-    ///         break;
-    ///     case AlmediaStatus.Linked { CanShowRewardHub: true }:
-    ///         ShowRewardHubButton();
-    ///         break;
-    ///     default:
-    ///         HideEntryPoints();
-    ///         break;
-    /// }
+    /// var status = Almedia.Status;
+    /// linkButton.SetActive(status.CanShowLink);
+    /// rewardsButton.SetActive(status.CanShowRewardHub);
+    /// offerButton.SetActive(status.CanShowOffer);
+    /// boostButton.SetActive(status.CanShowBoost);
     /// </code>
     /// </example>
     public abstract class AlmediaStatus : IEquatable<AlmediaStatus>
     {
         private AlmediaStatus() { }
+
+        /// <summary>
+        /// Whether <see cref="Almedia.ShowLink()"/> and <see cref="Almedia.StartLinking()"/> can open
+        /// linking right now, whatever the status. It does not promise the linking succeeds. A change
+        /// to it arrives through <see cref="Almedia.OnStatusChanged"/>.
+        /// </summary>
+        public bool CanShowLink { get; private set; }
+
+        /// <summary>
+        /// Whether <see cref="Almedia.ShowRewardHub"/> can present a screen right now, whatever the
+        /// status. A change to it arrives through <see cref="Almedia.OnStatusChanged"/>.
+        /// </summary>
+        public bool CanShowRewardHub { get; private set; }
+
+        /// <summary>
+        /// Whether <see cref="Almedia.ShowOffer"/> can present a screen right now, whatever the
+        /// status. A change to it arrives through <see cref="Almedia.OnStatusChanged"/>.
+        /// </summary>
+        public bool CanShowOffer { get; private set; }
+
+        /// <summary>
+        /// Whether <see cref="Almedia.ShowBoost"/> can present a screen right now, whatever the
+        /// status. A change to it arrives through <see cref="Almedia.OnStatusChanged"/>.
+        /// </summary>
+        public bool CanShowBoost { get; private set; }
+
+        private void SetScreens(bool canShowLink, bool canShowRewardHub, bool canShowOffer, bool canShowBoost = false)
+        {
+            CanShowLink = canShowLink;
+            CanShowRewardHub = canShowRewardHub;
+            CanShowOffer = canShowOffer;
+            CanShowBoost = canShowBoost;
+        }
+
+        private bool HasSameScreensAs(AlmediaStatus other)
+            => CanShowLink == other.CanShowLink
+               && CanShowRewardHub == other.CanShowRewardHub
+               && CanShowOffer == other.CanShowOffer
+               && CanShowBoost == other.CanShowBoost;
 
         /// <summary>Before <see cref="Almedia.Initialize"/> resolves the first status.</summary>
         public sealed class NotInitialized : AlmediaStatus
@@ -42,29 +74,27 @@ namespace AlmediaSDK
         /// <summary>The player can link. <see cref="Almedia.ShowLink()"/> presents the link popup.</summary>
         public sealed class Eligible : AlmediaStatus
         {
-            public Eligible() { }
+            // Eligible meant "can link" before the flags existed.
+            public Eligible() => SetScreens(true, false, false);
+
+            public Eligible(bool canShowLink, bool canShowRewardHub, bool canShowOffer)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer);
+
+            public Eligible(bool canShowLink, bool canShowRewardHub, bool canShowOffer, bool canShowBoost)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer, canShowBoost);
         }
 
         /// <summary>The player has linked their account.</summary>
         public sealed class Linked : AlmediaStatus
         {
             public Linked(bool canShowRewardHub, bool canShowOffer)
-            {
-                CanShowRewardHub = canShowRewardHub;
-                CanShowOffer = canShowOffer;
-            }
+                => SetScreens(false, canShowRewardHub, canShowOffer);
 
-            /// <summary>
-            /// Whether <see cref="Almedia.ShowRewardHub"/> can present a screen right now. It can change
-            /// while the player stays linked.
-            /// </summary>
-            public bool CanShowRewardHub { get; }
+            public Linked(bool canShowLink, bool canShowRewardHub, bool canShowOffer)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer);
 
-            /// <summary>
-            /// Whether <see cref="Almedia.ShowOffer"/> can present a screen right now. It can change
-            /// while the player stays linked.
-            /// </summary>
-            public bool CanShowOffer { get; }
+            public Linked(bool canShowLink, bool canShowRewardHub, bool canShowOffer, bool canShowBoost)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer, canShowBoost);
         }
 
         /// <summary>Linking is not available to this player. Hide the entry point, whatever the reason.</summary>
@@ -77,6 +107,14 @@ namespace AlmediaSDK
                 Reason = AlmediaNotAvailableReason.FromWire(RawReason);
             }
 
+            public NotAvailable(string rawReason, bool canShowLink, bool canShowRewardHub, bool canShowOffer)
+                : this(rawReason)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer);
+
+            public NotAvailable(string rawReason, bool canShowLink, bool canShowRewardHub, bool canShowOffer, bool canShowBoost)
+                : this(rawReason)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer, canShowBoost);
+
             /// <summary>The recognized reason, or <see cref="AlmediaNotAvailableReason.Unknown"/>.</summary>
             public AlmediaNotAvailableReason Reason { get; }
 
@@ -88,17 +126,20 @@ namespace AlmediaSDK
         public sealed class Blocked : AlmediaStatus
         {
             public Blocked() { }
+
+            public Blocked(bool canShowLink, bool canShowRewardHub, bool canShowOffer)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer);
+
+            public Blocked(bool canShowLink, bool canShowRewardHub, bool canShowOffer, bool canShowBoost)
+                => SetScreens(canShowLink, canShowRewardHub, canShowOffer, canShowBoost);
         }
 
         public bool Equals(AlmediaStatus other)
         {
             if (other is null || other.GetType() != GetType()) return false;
+            if (!HasSameScreensAs(other)) return false;
             switch (this)
             {
-                case Linked linked:
-                    var otherLinked = (Linked)other;
-                    return linked.CanShowRewardHub == otherLinked.CanShowRewardHub
-                           && linked.CanShowOffer == otherLinked.CanShowOffer;
                 case NotAvailable notAvailable:
                     return string.Equals(notAvailable.RawReason, ((NotAvailable)other).RawReason, StringComparison.Ordinal);
                 default:
@@ -112,9 +153,10 @@ namespace AlmediaSDK
         {
             switch (this)
             {
-                case Linked linked: return ValueEquality.Hash(GetType().Name, linked.CanShowRewardHub, linked.CanShowOffer);
-                case NotAvailable notAvailable: return ValueEquality.Hash(GetType().Name, notAvailable.RawReason);
-                default: return ValueEquality.Hash(GetType().Name);
+                case NotAvailable notAvailable:
+                    return ValueEquality.Hash(GetType().Name, CanShowLink, CanShowRewardHub, CanShowOffer, CanShowBoost, notAvailable.RawReason);
+                default:
+                    return ValueEquality.Hash(GetType().Name, CanShowLink, CanShowRewardHub, CanShowOffer, CanShowBoost);
             }
         }
 
@@ -126,18 +168,18 @@ namespace AlmediaSDK
         internal bool IsEquivalentTo(AlmediaStatus other)
             => Equals(other)
                || (this is NotAvailable a && a.Reason == AlmediaNotAvailableReason.Unknown
-                   && other is NotAvailable b && b.Reason == AlmediaNotAvailableReason.Unknown);
+                   && other is NotAvailable b && b.Reason == AlmediaNotAvailableReason.Unknown
+                   && a.HasSameScreensAs(b));
 
         public override string ToString()
         {
+            var screens = $"canShowLink: {CanShowLink}, canShowRewardHub: {CanShowRewardHub}, canShowOffer: {CanShowOffer}, canShowBoost: {CanShowBoost}";
             switch (this)
             {
-                case Linked linked:
-                    return $"Linked(canShowRewardHub: {linked.CanShowRewardHub}, canShowOffer: {linked.CanShowOffer})";
                 case NotAvailable notAvailable:
-                    return $"NotAvailable(reason: {notAvailable.Reason}, rawReason: {notAvailable.RawReason})";
+                    return $"NotAvailable(reason: {notAvailable.Reason}, rawReason: {notAvailable.RawReason}, {screens})";
                 default:
-                    return GetType().Name;
+                    return $"{GetType().Name}({screens})";
             }
         }
 
@@ -148,10 +190,11 @@ namespace AlmediaSDK
             {
                 case "notInitialized": return new NotInitialized();
                 case "disabled": return new Disabled();
-                case "eligible": return new Eligible();
-                case "linked": return new Linked(response.canShowRewardHub, response.canShowOffer);
-                case "notAvailable": return new NotAvailable(response.reason);
-                case "blocked": return new Blocked();
+                case "eligible": return new Eligible(response.canShowLink, response.canShowRewardHub, response.canShowOffer, response.canShowBoost);
+                case "linked": return new Linked(response.canShowLink, response.canShowRewardHub, response.canShowOffer, response.canShowBoost);
+                case "notAvailable":
+                    return new NotAvailable(response.reason, response.canShowLink, response.canShowRewardHub, response.canShowOffer, response.canShowBoost);
+                case "blocked": return new Blocked(response.canShowLink, response.canShowRewardHub, response.canShowOffer, response.canShowBoost);
                 default:
                     recognized = false;
                     return new NotInitialized();
@@ -160,13 +203,18 @@ namespace AlmediaSDK
 
         internal StatusChangedResponse ToWire()
         {
-            var response = new StatusChangedResponse { reason = null, canShowRewardHub = false, canShowOffer = false };
+            var response = new StatusChangedResponse
+            {
+                reason = null,
+                canShowLink = CanShowLink,
+                canShowRewardHub = CanShowRewardHub,
+                canShowOffer = CanShowOffer,
+                canShowBoost = CanShowBoost,
+            };
             switch (this)
             {
-                case Linked linked:
+                case Linked _:
                     response.status = "linked";
-                    response.canShowRewardHub = linked.CanShowRewardHub;
-                    response.canShowOffer = linked.CanShowOffer;
                     break;
                 case NotAvailable notAvailable:
                     response.status = "notAvailable";

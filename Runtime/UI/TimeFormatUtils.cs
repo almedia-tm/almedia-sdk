@@ -1,4 +1,4 @@
-namespace AlmediaLink.UI
+namespace AlmediaSDK.UI
 {
     internal static class TimeFormatUtils
     {

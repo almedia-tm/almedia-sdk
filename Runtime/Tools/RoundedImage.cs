@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 using UnityEngine.UI;
 
-namespace AlmediaLink.Tools
+namespace AlmediaSDK.Tools
 {
     [ExecuteAlways]
     [DisallowMultipleComponent]
@@ -62,7 +62,7 @@ namespace AlmediaLink.Tools
             var shader = _shaderOverride != null ? _shaderOverride : Shader.Find(ShaderName);
             if (shader == null)
             {
-                AlmediaLog.Error("[AlmediaLink] RoundedRect shader not found. Ensure the shader is included in the build.");
+                AlmediaLog.Error("RoundedRect shader not found. Ensure the shader is included in the build.");
                 return;
             }
 

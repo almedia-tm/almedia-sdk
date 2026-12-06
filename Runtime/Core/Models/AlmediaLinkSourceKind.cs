@@ -12,8 +12,11 @@ namespace AlmediaSDK
         /// <summary>The game called <see cref="Almedia.ShowLink()"/> or <see cref="Almedia.ShowLink(AlmediaLinkSource)"/>.</summary>
         public static readonly AlmediaLinkSourceKind ShowLink = new AlmediaLinkSourceKind("show_link", nameof(ShowLink));
 
-        /// <summary>The player tapped a LinkButton prefab.</summary>
+        /// <summary>The player tapped a Link button.</summary>
         public static readonly AlmediaLinkSourceKind LinkButton = new AlmediaLinkSourceKind("link_button", nameof(LinkButton));
+
+        /// <summary>The player tapped a notification, or a message of the Link button.</summary>
+        public static readonly AlmediaLinkSourceKind Notification = new AlmediaLinkSourceKind("notification", nameof(Notification));
 
         private readonly string _wireName;
         private readonly string _name;

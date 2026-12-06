@@ -15,5 +15,11 @@ namespace AlmediaSDK
         // Optional on the wire: native omits the key entirely when absent, which
         // JsonUtility reads as this default. "" therefore means "no icon".
         public string iconUrl = "";
+
+        // "openWebview", "openBrowser", "showRewardHub", "showOffer" or "showLink". Native
+        // omits both keys for an informational notification, and actionUrl for an action
+        // without a URL.
+        public string actionType = "";
+        public string actionUrl = "";
     }
 }

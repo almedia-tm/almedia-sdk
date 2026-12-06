@@ -1,10 +1,9 @@
 using System.Collections.Generic;
-using AlmediaLink.Models;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace AlmediaLink.UI
+namespace AlmediaSDK.UI
 {
     [DisallowMultipleComponent]
     public class ActivityOverlayController : MonoBehaviour
@@ -22,11 +21,10 @@ namespace AlmediaLink.UI
         private int _lastScreenHeight;
 
         /// <summary>
-        /// When false, this controller belongs to a host-supplied override Prefab Variant,
-        /// so the SDK must not overlay settings onto it. Set by AlmediaLinkUIManager before
-        /// the UI activates; true for the SDK's built-in prefabs.
+        /// When false, the SDK does not apply the text and colors from Almedia > Settings to this
+        /// instance. True for the SDK's built-in prefabs.
         /// </summary>
-        [Tooltip("Apply text and color values from AlmediaLinkSettings to this instance. Untick on a Prefab Variant you have fully authored yourself.")]
+        [Tooltip("Apply text and color values from Almedia > Settings to this instance. Untick on a Prefab Variant you have fully authored yourself.")]
         [SerializeField] internal bool ApplyHostSettings = true;
 
         private void Awake()
@@ -104,7 +102,7 @@ namespace AlmediaLink.UI
             
             if (!Application.isPlaying || !ApplyHostSettings) return;
 
-            var settings = AlmediaLinkSettings.Load();
+            var settings = AlmediaSettings.Load();
             _titleText.text = settings != null ? settings.OverlayTitle : "Notifications";
         }
 
@@ -124,6 +122,7 @@ namespace AlmediaLink.UI
             if (_rowPrefab == null || _rowContainer == null) return;
             foreach (var notification in notifications)
             {
+                if (!_rowPrefab.CanShow(notification)) continue;
                 var row = Instantiate(_rowPrefab, _rowContainer);
                 row.gameObject.SetActive(true);
                 row.Populate(notification);

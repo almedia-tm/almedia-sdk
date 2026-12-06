@@ -3,7 +3,7 @@ using System;
 namespace AlmediaSDK
 {
     /// <summary>
-    /// How an in-app screen (linking, reward hub, offer) was dismissed. Delivered through
+    /// How an in-app screen (linking, reward hub, offer, notification) was dismissed. Delivered through
     /// <see cref="Almedia.OnScreenDismissed"/>. Keep a default branch when you switch on it: a later
     /// version can add cases.
     /// </summary>

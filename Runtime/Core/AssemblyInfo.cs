@@ -1,6 +1,9 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("AlmediaLink")]
-[assembly: InternalsVisibleTo("AlmediaLink.Editor")]
-[assembly: InternalsVisibleTo("AlmediaLink.Tests.Editor")]
-[assembly: InternalsVisibleTo("AlmediaLink.Tests.Runtime")]
+[assembly: InternalsVisibleTo("AlmediaSDK.Editor")]
+[assembly: InternalsVisibleTo("AlmediaSDK.Tests.Editor")]
+[assembly: InternalsVisibleTo("AlmediaSDK.Tests.Runtime")]
+[assembly: InternalsVisibleTo("AlmediaSDK.AppsFlyer")]
+[assembly: InternalsVisibleTo("AlmediaSDK.Tests.AppsFlyer")]
+[assembly: InternalsVisibleTo("AlmediaSDK.AppsFlyer7")]
+[assembly: InternalsVisibleTo("AlmediaSDK.Tests.AppsFlyer7")]

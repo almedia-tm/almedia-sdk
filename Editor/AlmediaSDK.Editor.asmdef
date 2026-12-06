@@ -1,0 +1,18 @@
+{
+    "name": "AlmediaSDK.Editor",
+    "rootNamespace": "AlmediaSDK.Editor",
+    "references": [
+        "GUID:f81ee22f9986b1d46b4a0692cb1dbd86"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -104,10 +104,10 @@ namespace AlmediaSDK
     /// <summary>The progress of an <see cref="AlmediaTask"/>.</summary>
     public sealed class AlmediaTaskProgress : IEquatable<AlmediaTaskProgress>
     {
-        /// <summary>The value reached so far.</summary>
+        /// <summary>The value reached so far, in the task's own unit: levels, days, or percent of 100 for ad revenue.</summary>
         public long Value { get; }
 
-        /// <summary>The value needed to complete the task.</summary>
+        /// <summary>The value needed to complete the task, in the same unit. Show the ratio, not the numbers.</summary>
         public long Target { get; }
 
         public AlmediaTaskProgress(long value, long target)

@@ -1,0 +1,505 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.1.2 effective-5.10 (swiftlang-6.1.2.1.2 clang-1700.0.13.5)
+// swift-module-flags: -target x86_64-apple-ios13.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -module-name AlmediaSDK -package-name ios
+// swift-module-flags-ignorable:  -interface-compiler-version 6.1.2
+import AdSupport
+import AppTrackingTransparency
+import CommonCrypto
+import Foundation
+import Foundation/*.Bundle*/
+import Foundation/*.ProcessInfo*/
+import Foundation/*.URL*/
+import ObjectiveC
+import Security
+import StoreKit
+import Swift
+import UIKit
+import WebKit
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+extension AlmediaSDK.Almedia {
+  @_Concurrency.MainActor public enum AdjustAutoCapture {
+    @_Concurrency.MainActor public static func activate()
+  }
+}
+extension AlmediaSDK.Almedia {
+  @_Concurrency.MainActor final public func addDelegate(_ delegate: any AlmediaSDK.AlmediaDelegate)
+  @_Concurrency.MainActor final public func removeDelegate(_ delegate: any AlmediaSDK.AlmediaDelegate)
+}
+extension AlmediaSDK.Almedia {
+  @_Concurrency.MainActor final public func track(_ event: AlmediaSDK.AlmediaEvent)
+  @_Concurrency.MainActor final public func setGlobalEventParam(_ key: Swift.String, to value: Swift.String)
+  @_Concurrency.MainActor final public func setGlobalEventParam(_ key: Swift.String, to value: Swift.Int)
+  @_Concurrency.MainActor final public func setGlobalEventParam(_ key: Swift.String, to value: Swift.Double)
+  @_Concurrency.MainActor final public func setGlobalEventParam(_ key: Swift.String, to value: Swift.Bool)
+  @_Concurrency.MainActor final public func removeGlobalEventParam(_ key: Swift.String)
+  @_Concurrency.MainActor final public func clearGlobalEventParams()
+}
+@_hasMissingDesignatedInitializers @_Concurrency.MainActor final public class Almedia {
+  @_Concurrency.MainActor public static let shared: AlmediaSDK.Almedia
+  @_Concurrency.MainActor final public var delegate: (any AlmediaSDK.AlmediaDelegate)? {
+    get
+    set
+  }
+  @_Concurrency.MainActor final public var status: AlmediaSDK.AlmediaStatus {
+    get
+  }
+  @_Concurrency.MainActor final public var progress: AlmediaSDK.AlmediaProgress? {
+    get
+  }
+  @_Concurrency.MainActor final public var buttonState: AlmediaSDK.AlmediaButtonState? {
+    get
+  }
+  @_Concurrency.MainActor final public func initialize(config: AlmediaSDK.AlmediaConfig, logger: (any AlmediaSDK.AlmediaLogger)? = nil)
+  @_Concurrency.MainActor final public func startLinking(placement: AlmediaSDK.AlmediaPlacementType)
+  @_Concurrency.MainActor final public func startNotificationPolling()
+  @_Concurrency.MainActor final public func stopNotificationPolling()
+  @_Concurrency.MainActor final public func fetchNotifications()
+  @_Concurrency.MainActor final public func showRewardHub()
+  @_Concurrency.MainActor final public func showOffer()
+  @_Concurrency.MainActor final public func showBoost(network: Swift.String, revenue: Swift.Double, currency: Swift.String = "USD", reward: Swift.String? = nil)
+  @_Concurrency.MainActor final public func performAction(for notification: AlmediaSDK.AlmediaNotification)
+  @_Concurrency.MainActor final public func performButtonAction()
+  @_Concurrency.MainActor final public func performAction(for notification: AlmediaSDK.AlmediaButtonNotification)
+  @objc deinit
+}
+public struct AlmediaBackend : Swift.Sendable, Swift.Equatable {
+  public static let production: AlmediaSDK.AlmediaBackend
+  public static func custom(url: Foundation.URL, attURL: Foundation.URL? = nil) -> AlmediaSDK.AlmediaBackend
+  public static func == (lhs: AlmediaSDK.AlmediaBackend, rhs: AlmediaSDK.AlmediaBackend) -> Swift.Bool
+}
+public enum AlmediaBlockedReason : Swift.Sendable, Swift.Hashable, Swift.CustomStringConvertible {
+  case banned
+  case revoked
+  case unknown
+  public var description: Swift.String {
+    get
+  }
+  public static func == (a: AlmediaSDK.AlmediaBlockedReason, b: AlmediaSDK.AlmediaBlockedReason) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+public struct AlmediaButtonNotification : Swift.Sendable {
+  public let id: Swift.String
+  public var timestamp: Foundation.Date {
+    get
+  }
+  public let display: AlmediaSDK.AlmediaButtonNotification.Display?
+  public let icon: AlmediaSDK.AlmediaButtonNotification.Icon?
+  public let headline: Swift.String
+  public let bodyTemplate: Swift.String?
+  public let reward: AlmediaSDK.AlmediaRewardPoints?
+  public let inGameReward: AlmediaSDK.AlmediaInGameReward?
+  public let effect: AlmediaSDK.AlmediaButtonNotification.Effect?
+  public var action: AlmediaSDK.AlmediaNotificationAction? {
+    get
+  }
+}
+extension AlmediaSDK.AlmediaButtonNotification {
+  public struct Display : Swift.RawRepresentable, Swift.Hashable, Swift.Sendable {
+    public let rawValue: Swift.String
+    public init(rawValue: Swift.String)
+    public static let bubble: AlmediaSDK.AlmediaButtonNotification.Display
+    public static let banner: AlmediaSDK.AlmediaButtonNotification.Display
+    public typealias RawValue = Swift.String
+  }
+  public struct Icon : Swift.RawRepresentable, Swift.Hashable, Swift.Sendable {
+    public let rawValue: Swift.String
+    public init(rawValue: Swift.String)
+    public static let link: AlmediaSDK.AlmediaButtonNotification.Icon
+    public static let coin: AlmediaSDK.AlmediaButtonNotification.Icon
+    public typealias RawValue = Swift.String
+  }
+  public struct Effect : Swift.RawRepresentable, Swift.Hashable, Swift.Sendable {
+    public let rawValue: Swift.String
+    public init(rawValue: Swift.String)
+    public static let coins: AlmediaSDK.AlmediaButtonNotification.Effect
+    public typealias RawValue = Swift.String
+  }
+}
+public struct AlmediaButtonState : Swift.Equatable, Swift.Sendable {
+  public let presentationID: Swift.String
+  public let source: AlmediaSDK.AlmediaButtonState.Source
+  public var timestamp: Foundation.Date? {
+    get
+  }
+  public let indicator: AlmediaSDK.AlmediaButtonState.Indicator?
+  public let badge: Swift.String?
+  public let countdown: AlmediaSDK.AlmediaButtonState.Countdown?
+  public let progress: AlmediaSDK.AlmediaTaskProgress?
+  public var action: AlmediaSDK.AlmediaNotificationAction? {
+    get
+  }
+  public struct Indicator : Swift.RawRepresentable, Swift.Hashable, Swift.Sendable {
+    public let rawValue: Swift.String
+    public init(rawValue: Swift.String)
+    public static let lock: AlmediaSDK.AlmediaButtonState.Indicator
+    public static let check: AlmediaSDK.AlmediaButtonState.Indicator
+    public static let pending: AlmediaSDK.AlmediaButtonState.Indicator
+    public typealias RawValue = Swift.String
+  }
+  public enum Source : Swift.String, Swift.Sendable {
+    case snapshot
+    case `default`
+    public init?(rawValue: Swift.String)
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public struct Countdown : Swift.Equatable, Swift.Sendable {
+    public var endsAt: Foundation.Date {
+      get
+    }
+    public static func == (a: AlmediaSDK.AlmediaButtonState.Countdown, b: AlmediaSDK.AlmediaButtonState.Countdown) -> Swift.Bool
+  }
+  public static func == (a: AlmediaSDK.AlmediaButtonState, b: AlmediaSDK.AlmediaButtonState) -> Swift.Bool
+}
+public struct AlmediaConfig : Swift.Sendable, Swift.Equatable {
+  public let integrationKey: Swift.String
+  public let adjustDeviceID: Swift.String?
+  public let appsFlyerID: Swift.String?
+  public let tenjinAnalyticsInstallationID: Swift.String?
+  public let accountID: Swift.String?
+  public let notificationsPollingInterval: Foundation.TimeInterval
+  public var idfa: Swift.String? {
+    get
+  }
+  public var idfv: Swift.String? {
+    get
+  }
+  public let trafficSource: Swift.String?
+  public let meta1: Swift.String?
+  public let meta2: Swift.String?
+  public let meta3: Swift.String?
+  public let meta4: Swift.String?
+  public let disabledFeatures: Swift.Set<AlmediaSDK.AlmediaFeature>
+  public var backend: AlmediaSDK.AlmediaBackend {
+    get
+  }
+  public init(integrationKey: Swift.String, idfa: Swift.String? = nil, idfv: Swift.String? = nil, adjustDeviceID: Swift.String? = nil, appsFlyerID: Swift.String? = nil, tenjinAnalyticsInstallationID: Swift.String? = nil, accountID: Swift.String? = nil, notificationsPollingInterval: Foundation.TimeInterval = 30, trafficSource: Swift.String? = nil, meta1: Swift.String? = nil, meta2: Swift.String? = nil, meta3: Swift.String? = nil, meta4: Swift.String? = nil, disabledFeatures: Swift.Set<AlmediaSDK.AlmediaFeature> = [], backend: AlmediaSDK.AlmediaBackend = .production)
+  public static func == (a: AlmediaSDK.AlmediaConfig, b: AlmediaSDK.AlmediaConfig) -> Swift.Bool
+}
+@_Concurrency.MainActor public protocol AlmediaDelegate : AnyObject {
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didChangeStatus status: AlmediaSDK.AlmediaStatus)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didCompleteLinkingAt linkedAt: Foundation.Date?)
+  @_Concurrency.MainActor func almediaDidCancelLinking(_ almedia: AlmediaSDK.Almedia)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didFailLinkingWith error: AlmediaSDK.AlmediaError)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didReceiveNotifications notifications: [AlmediaSDK.AlmediaNotification])
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didRequestInGameRewardGrant grant: AlmediaSDK.AlmediaInGameRewardGrant)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didPresent screen: AlmediaSDK.AlmediaScreen)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didDismiss screen: AlmediaSDK.AlmediaScreen, result: AlmediaSDK.AlmediaInAppScreenResult)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didUpdateProgress progress: AlmediaSDK.AlmediaProgress?)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didChangeButtonState state: AlmediaSDK.AlmediaButtonState?)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didReceiveButtonNotifications notifications: [AlmediaSDK.AlmediaButtonNotification])
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didCompleteTask completion: AlmediaSDK.AlmediaTaskCompletion)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didChangeBalance change: AlmediaSDK.AlmediaBalanceChange)
+  @_Concurrency.MainActor func almedia(_ almedia: AlmediaSDK.Almedia, didFailWith error: AlmediaSDK.AlmediaError)
+}
+extension AlmediaSDK.AlmediaDelegate {
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didCompleteLinkingAt _: Foundation.Date?)
+  @_Concurrency.MainActor public func almediaDidCancelLinking(_: AlmediaSDK.Almedia)
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didPresent _: AlmediaSDK.AlmediaScreen)
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didDismiss _: AlmediaSDK.AlmediaScreen, result _: AlmediaSDK.AlmediaInAppScreenResult)
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didReceiveNotifications _: [AlmediaSDK.AlmediaNotification])
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didChangeButtonState _: AlmediaSDK.AlmediaButtonState?)
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didReceiveButtonNotifications _: [AlmediaSDK.AlmediaButtonNotification])
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didUpdateProgress _: AlmediaSDK.AlmediaProgress?)
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didCompleteTask _: AlmediaSDK.AlmediaTaskCompletion)
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didChangeBalance _: AlmediaSDK.AlmediaBalanceChange)
+  @_Concurrency.MainActor public func almedia(_: AlmediaSDK.Almedia, didRequestInGameRewardGrant _: AlmediaSDK.AlmediaInGameRewardGrant)
+}
+public enum AlmediaError : Swift.Error, Swift.Sendable, Swift.Equatable {
+  case invalidConfiguration(Swift.String)
+  case networkFailure
+  case serverError
+  case rateLimited
+  case disabled
+  case unexpected
+  case linkingFailed(Swift.String)
+  case invalidState(Swift.String)
+  public static func == (a: AlmediaSDK.AlmediaError, b: AlmediaSDK.AlmediaError) -> Swift.Bool
+}
+extension AlmediaSDK.AlmediaError : Foundation.LocalizedError {
+  public var errorDescription: Swift.String? {
+    get
+  }
+}
+public struct AlmediaEvent : Swift.Equatable, Swift.Sendable {
+  public func param(_ key: Swift.String, _ value: Swift.String) -> AlmediaSDK.AlmediaEvent
+  public func param(_ key: Swift.String, _ value: Swift.Int) -> AlmediaSDK.AlmediaEvent
+  public func param(_ key: Swift.String, _ value: Swift.Double) -> AlmediaSDK.AlmediaEvent
+  public func param(_ key: Swift.String, _ value: Swift.Bool) -> AlmediaSDK.AlmediaEvent
+  public func dedupID(_ id: Swift.String) -> AlmediaSDK.AlmediaEvent
+  public static func == (a: AlmediaSDK.AlmediaEvent, b: AlmediaSDK.AlmediaEvent) -> Swift.Bool
+}
+extension AlmediaSDK.AlmediaEvent {
+  public static func levelAchieved(level: Swift.Int, score: Swift.Int? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func tutorialCompleted(tutorialID: Swift.String? = nil, success: Swift.Bool? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func achievementUnlocked(achievementID: Swift.String) -> AlmediaSDK.AlmediaEvent
+  public static func purchase(sku: Swift.String, revenue: Swift.Double, currency: Swift.String, transactionID: Swift.String, quantity: Swift.Int = 1, receipt: AlmediaSDK.AlmediaStoreReceipt? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func refund(sku: Swift.String, revenue: Swift.Double, currency: Swift.String, transactionID: Swift.String) -> AlmediaSDK.AlmediaEvent
+  public static func subscriptionStarted(sku: Swift.String, revenue: Swift.Double, currency: Swift.String, transactionID: Swift.String, receipt: AlmediaSDK.AlmediaStoreReceipt? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func trialStarted(sku: Swift.String) -> AlmediaSDK.AlmediaEvent
+  public static func adImpression(network: Swift.String, revenue: Swift.Double, currency: Swift.String, mediation: Swift.String? = nil, adUnitID: Swift.String? = nil, placement: Swift.String? = nil, adType: Swift.String? = nil, precision: Swift.String? = nil, impressionID: Swift.String? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func virtualCurrencyEarned(currencyName: Swift.String, amount: Swift.Int, itemID: Swift.String? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func virtualCurrencySpent(currencyName: Swift.String, amount: Swift.Int, itemID: Swift.String? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func registration(method: Swift.String? = nil) -> AlmediaSDK.AlmediaEvent
+  public static func login() -> AlmediaSDK.AlmediaEvent
+  public static func custom(_ name: Swift.String) -> AlmediaSDK.AlmediaEvent
+  public static func custom(_ name: Swift.String, revenue: Swift.Double, currency: Swift.String) -> AlmediaSDK.AlmediaEvent
+}
+public struct AlmediaStoreReceipt : Swift.Equatable, Swift.Sendable {
+  public let token: Swift.String
+  public let signature: Swift.String?
+  public init(token: Swift.String, signature: Swift.String? = nil)
+  public static func == (a: AlmediaSDK.AlmediaStoreReceipt, b: AlmediaSDK.AlmediaStoreReceipt) -> Swift.Bool
+}
+public enum AlmediaFeature : Swift.String, Swift.Sendable, Swift.Hashable {
+  case linking
+  case rewardHub
+  case offer
+  case notifications
+  case messages
+  case linkButton
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public enum AlmediaInAppScreenResult : Swift.Sendable, Swift.Equatable {
+  case completed
+  case cancelled
+  case failed(Swift.String)
+  public static func == (a: AlmediaSDK.AlmediaInAppScreenResult, b: AlmediaSDK.AlmediaInAppScreenResult) -> Swift.Bool
+}
+public struct AlmediaInGameRewardGrant : Swift.Sendable {
+  public let id: Swift.String
+  public var timestamp: Foundation.Date? {
+    get
+  }
+  public let rewards: [AlmediaSDK.AlmediaInGameReward]
+}
+public struct AlmediaInGameReward : Swift.Sendable {
+  public let amount: Swift.Double
+  public let code: Swift.String
+}
+public struct AlmediaMoney : Swift.Equatable, Swift.Sendable {
+  public let amount: Foundation.Decimal
+  public let currency: Swift.String
+  public static func == (a: AlmediaSDK.AlmediaMoney, b: AlmediaSDK.AlmediaMoney) -> Swift.Bool
+}
+public enum AlmediaNotAvailableReason : Swift.Sendable, Swift.Hashable, Swift.CustomStringConvertible {
+  case holdout
+  case disabled
+  case unknown
+  public var description: Swift.String {
+    get
+  }
+  public static func == (a: AlmediaSDK.AlmediaNotAvailableReason, b: AlmediaSDK.AlmediaNotAvailableReason) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+public struct AlmediaNotification : Swift.Sendable {
+  public let id: Swift.String
+  public var timestamp: Foundation.Date? {
+    get
+  }
+  public let title: Swift.String
+  public let body: Swift.String
+  public let iconURL: Foundation.URL?
+  public let display: AlmediaSDK.AlmediaNotificationDisplay
+  public var action: AlmediaSDK.AlmediaNotificationAction? {
+    get
+  }
+}
+public enum AlmediaNotificationAction : Swift.Sendable, Swift.Hashable, Swift.CustomStringConvertible {
+  case openWebview(url: Foundation.URL)
+  case openBrowser(url: Foundation.URL)
+  case showRewardHub
+  case showOffer
+  case showLink
+  public var description: Swift.String {
+    get
+  }
+  public static func == (a: AlmediaSDK.AlmediaNotificationAction, b: AlmediaSDK.AlmediaNotificationAction) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+public enum AlmediaNotificationDisplay : Swift.String, Swift.Sendable {
+  case popup
+  case tray
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public enum AlmediaPlacementType : Swift.String, Swift.Sendable {
+  case rewardHub
+  case popup
+  case banner
+  case notification
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct AlmediaProgress : Swift.Equatable, Swift.Sendable {
+  public let id: Swift.String
+  public var timestamp: Foundation.Date? {
+    get
+  }
+  public let username: Swift.String?
+  public let balance: AlmediaSDK.AlmediaRewardPoints
+  public let earned: AlmediaSDK.AlmediaRewardPoints
+  public let pending: [AlmediaSDK.AlmediaTask]
+  public let completed: [AlmediaSDK.AlmediaCompletedTask]
+  public let expired: [AlmediaSDK.AlmediaTask]
+  public static func == (a: AlmediaSDK.AlmediaProgress, b: AlmediaSDK.AlmediaProgress) -> Swift.Bool
+}
+public struct AlmediaBalanceChange : Swift.Equatable, Swift.Sendable {
+  public let id: Swift.String
+  public let balance: AlmediaSDK.AlmediaRewardPoints
+  public let change: AlmediaSDK.AlmediaRewardPoints
+  public static func == (a: AlmediaSDK.AlmediaBalanceChange, b: AlmediaSDK.AlmediaBalanceChange) -> Swift.Bool
+}
+public struct AlmediaRewardPoints : Swift.Equatable, Swift.Sendable {
+  public let coins: Swift.Int
+  public let inPlayerCurrency: AlmediaSDK.AlmediaMoney
+  public let inUSD: AlmediaSDK.AlmediaMoney
+  public static func == (a: AlmediaSDK.AlmediaRewardPoints, b: AlmediaSDK.AlmediaRewardPoints) -> Swift.Bool
+}
+public enum AlmediaScreen : Swift.String, Swift.Sendable {
+  case linking
+  case rewardHub
+  case offer
+  case notification
+  case boost
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public struct AlmediaStatus : Swift.Sendable, Swift.Hashable, Swift.CustomStringConvertible {
+  public let link: AlmediaSDK.AlmediaStatus.Link
+  public let canShowLink: Swift.Bool
+  public let canShowRewardHub: Swift.Bool
+  public let canShowOffer: Swift.Bool
+  public let canShowBoost: Swift.Bool
+  public init(link: AlmediaSDK.AlmediaStatus.Link, canShowLink: Swift.Bool = false, canShowRewardHub: Swift.Bool = false, canShowOffer: Swift.Bool = false, canShowBoost: Swift.Bool = false)
+  public enum Link : Swift.Sendable, Swift.Hashable {
+    case notInitialized
+    case disabled
+    case eligible
+    case linked(linkedAt: Foundation.Date?)
+    case notAvailable(reason: AlmediaSDK.AlmediaNotAvailableReason, rawReason: Swift.String, isRetryable: Swift.Bool)
+    case blocked(reason: AlmediaSDK.AlmediaBlockedReason, rawReason: Swift.String, isRetryable: Swift.Bool)
+    public static func == (a: AlmediaSDK.AlmediaStatus.Link, b: AlmediaSDK.AlmediaStatus.Link) -> Swift.Bool
+    public func hash(into hasher: inout Swift.Hasher)
+    public var hashValue: Swift.Int {
+      get
+    }
+  }
+  public var description: Swift.String {
+    get
+  }
+  public static func == (a: AlmediaSDK.AlmediaStatus, b: AlmediaSDK.AlmediaStatus) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+extension AlmediaSDK.AlmediaStatus {
+  public static let notInitialized: AlmediaSDK.AlmediaStatus
+  public static let disabled: AlmediaSDK.AlmediaStatus
+  public static func eligible(canShowLink: Swift.Bool, canShowRewardHub: Swift.Bool = false, canShowOffer: Swift.Bool = false, canShowBoost: Swift.Bool = false) -> AlmediaSDK.AlmediaStatus
+  public static func linked(linkedAt: Foundation.Date?, canShowLink: Swift.Bool = false, canShowRewardHub: Swift.Bool = false, canShowOffer: Swift.Bool = false, canShowBoost: Swift.Bool = false) -> AlmediaSDK.AlmediaStatus
+  public static func notAvailable(reason: AlmediaSDK.AlmediaNotAvailableReason, rawReason: Swift.String, isRetryable: Swift.Bool, canShowLink: Swift.Bool = false, canShowRewardHub: Swift.Bool = false, canShowOffer: Swift.Bool = false, canShowBoost: Swift.Bool = false) -> AlmediaSDK.AlmediaStatus
+  public static func blocked(reason: AlmediaSDK.AlmediaBlockedReason, rawReason: Swift.String, isRetryable: Swift.Bool, canShowLink: Swift.Bool = false, canShowRewardHub: Swift.Bool = false, canShowOffer: Swift.Bool = false, canShowBoost: Swift.Bool = false) -> AlmediaSDK.AlmediaStatus
+}
+public struct AlmediaTask : Swift.Equatable, Swift.Sendable {
+  public let id: Swift.String
+  public let kind: AlmediaSDK.AlmediaTaskKind
+  public let title: Swift.String
+  public let reward: AlmediaSDK.AlmediaRewardPoints
+  public let progress: AlmediaSDK.AlmediaTaskProgress?
+  public var rewardDropsAt: Foundation.Date? {
+    get
+  }
+  public static func == (a: AlmediaSDK.AlmediaTask, b: AlmediaSDK.AlmediaTask) -> Swift.Bool
+}
+public struct AlmediaTaskKind : Swift.RawRepresentable, Swift.Hashable, Swift.Sendable {
+  public let rawValue: Swift.String
+  public init(rawValue: Swift.String)
+  public static let main: AlmediaSDK.AlmediaTaskKind
+  public static let purchaseBonus: AlmediaSDK.AlmediaTaskKind
+  public static let burning: AlmediaSDK.AlmediaTaskKind
+  public static let burningPurchaseBonus: AlmediaSDK.AlmediaTaskKind
+  public static let timeLimited: AlmediaSDK.AlmediaTaskKind
+  public static let daily: AlmediaSDK.AlmediaTaskKind
+  public static let play: AlmediaSDK.AlmediaTaskKind
+  public static let unlimited: AlmediaSDK.AlmediaTaskKind
+  public typealias RawValue = Swift.String
+}
+public struct AlmediaTaskProgress : Swift.Equatable, Swift.Sendable {
+  public let value: Swift.Int
+  public let target: Swift.Int
+  public static func == (a: AlmediaSDK.AlmediaTaskProgress, b: AlmediaSDK.AlmediaTaskProgress) -> Swift.Bool
+}
+public struct AlmediaCompletedTask : Swift.Equatable, Swift.Sendable {
+  public let task: AlmediaSDK.AlmediaTask
+  public var completedAt: Foundation.Date? {
+    get
+  }
+  public let actualReward: AlmediaSDK.AlmediaRewardPoints
+  public static func == (a: AlmediaSDK.AlmediaCompletedTask, b: AlmediaSDK.AlmediaCompletedTask) -> Swift.Bool
+}
+public struct AlmediaTaskCompletion : Swift.Equatable, Swift.Sendable {
+  public let id: Swift.String
+  public let task: AlmediaSDK.AlmediaCompletedTask
+  public static func == (a: AlmediaSDK.AlmediaTaskCompletion, b: AlmediaSDK.AlmediaTaskCompletion) -> Swift.Bool
+}
+public enum AlmediaLogLevel : Swift.String, Swift.Sendable, Swift.Comparable {
+  case verbose
+  case debug
+  case info
+  case warning
+  case error
+  public static func < (lhs: AlmediaSDK.AlmediaLogLevel, rhs: AlmediaSDK.AlmediaLogLevel) -> Swift.Bool
+  public init?(rawValue: Swift.String)
+  public typealias RawValue = Swift.String
+  public var rawValue: Swift.String {
+    get
+  }
+}
+public protocol AlmediaLogger : Swift.Sendable {
+  func log(level: AlmediaSDK.AlmediaLogLevel, tag: Swift.String, message: Swift.String)
+}
+extension AlmediaSDK.AlmediaScreen : Swift.Equatable {}
+extension AlmediaSDK.AlmediaScreen : Swift.Hashable {}
+extension AlmediaSDK.AlmediaScreen : Swift.RawRepresentable {}
+extension AlmediaSDK.Almedia : Swift.Sendable {}
+extension AlmediaSDK.Almedia.AdjustAutoCapture : Swift.Sendable {}
+extension AlmediaSDK.AlmediaButtonState.Source : Swift.Equatable {}
+extension AlmediaSDK.AlmediaButtonState.Source : Swift.Hashable {}
+extension AlmediaSDK.AlmediaButtonState.Source : Swift.RawRepresentable {}
+extension AlmediaSDK.AlmediaFeature : Swift.RawRepresentable {}
+extension AlmediaSDK.AlmediaNotificationDisplay : Swift.Equatable {}
+extension AlmediaSDK.AlmediaNotificationDisplay : Swift.Hashable {}
+extension AlmediaSDK.AlmediaNotificationDisplay : Swift.RawRepresentable {}
+extension AlmediaSDK.AlmediaPlacementType : Swift.Equatable {}
+extension AlmediaSDK.AlmediaPlacementType : Swift.Hashable {}
+extension AlmediaSDK.AlmediaPlacementType : Swift.RawRepresentable {}
+extension AlmediaSDK.AlmediaLogLevel : Swift.Hashable {}
+extension AlmediaSDK.AlmediaLogLevel : Swift.RawRepresentable {}

@@ -1,9 +1,56 @@
 # Changelog
 
+## [2.0.0] - 2026-12-06
+
+To upgrade from 1.x, follow the [migration guide](./Documentation~/migration-guide.md).
+
+### Removed
+- The `AlmediaLink` API and assemblies. Use `Almedia`, `AlmediaSettings`, `AlmediaSDK.UI` and `AlmediaSDK.Editor` instead.
+- `LinkPopupController.Show` and `NotificationCardController.ShowNotifications`. Call `Almedia.ShowLink()` and assign your popup in Almedia > Settings. See [Opening the link popup](./Documentation~/migration-guide.md#opening-the-link-popup).
+- The Link Popup Text settings and `PopupAnimator`. Use a Prefab Variant or your own popup to change the popup's text or colors.
+
+### Added
+- Link button with a status indicator, badges, reward animations, speech bubbles and banners, driven by Almedia. See [Show the Link Button](./Documentation~/integration-guide.md#show-the-link-button).
+- Actionable notifications that open a page, the browser, the reward hub, the offer or the link popup. See [Reward notifications](./Documentation~/integration-guide.md#reward-notifications).
+- Your own notification UI, built on `AlmediaNotificationsController`. See [Your own notification UI](./Documentation~/integration-guide.md#your-own-notification-ui).
+- Offer popup before the offer screen, and `StartOffer()` to skip it. Existing projects keep the slot empty, so nothing changes until you assign it. See [Offers](./Documentation~/integration-guide.md#offers).
+- Boosts: `Almedia.ShowBoost()` and `AlmediaStatus.CanShowBoost`. See [Boosts](./Documentation~/integration-guide.md#boosts).
+- Player events with `Almedia.Track(AlmediaEvent)`, plus opt-in AppsFlyer and Adjust auto-capture. The Editor checks events as the device does. Inactive until Almedia enables it for your integration. See [Player events](./README.md#player-events).
+- `CanShowLink` on every `AlmediaStatus`. See [What can actually be shown](./Documentation~/integration-guide.md#what-can-actually-be-shown).
+- `AlmediaLinkSourceKind.Notification` for a link popup opened from a notification or a Link button message. If you treat every kind but `ShowLink` as a button tap, check for `LinkButton` instead.
+- `AlmediaFeature.Messages` and `AlmediaFeature.LinkButton`. See [Disabled features](./Documentation~/integration-guide.md#disabled-features).
+- The backend can disable the SDK or change its configuration mid-session, without a restart.
+- The SDK reports its own failures to Almedia, without exception text.
+- iOS: App Store links in SDK screens open the install sheet over the game.
+
+### Changed
+- New link popup design with your game's name, icon and currency, in portrait and landscape. Set them in Almedia > Settings > Game. Prefab Variants of the old popup need to be redone. See [Game](./Documentation~/integration-guide.md#game).
+- Labels in the bundled UI shrink to fit. A **Font Size** override in a Prefab Variant no longer applies; use **Auto Size Options**. See [Prefab Variants](./Documentation~/integration-guide.md#level-2---prefab-variants).
+- `CanShowRewardHub` and `CanShowOffer` are on every status, so players who are not linked can get the reward hub or an offer. See [What can actually be shown](./Documentation~/integration-guide.md#what-can-actually-be-shown).
+- Message polling and `FetchNotifications()` no longer need a linked player; the backend decides. `StopNotificationPolling()` persists across launches. See [Polling](./Documentation~/integration-guide.md#polling).
+- Android 14 and later: requests use HTTP/3 where available. The SDK now declares `ACCESS_NETWORK_STATE`, granted without a prompt.
+- The SDK sends device checks and, on iOS, the App Store app transaction ID. Review your [App Store privacy labels](./Documentation~/integration-guide.md#ios---app-store-privacy-labels) and [Google Play Data safety](./Documentation~/integration-guide.md#android---google-play-data-safety) answers.
+- Android: a request the backend rejects with a 4xx other than 429 reports `AlmediaErrorCode.Unexpected` instead of `ServerError`, as on iOS.
+- iOS: SDK calls run in order, and calls made during `Initialize` wait for it, as on Android.
+- SDK failures log at one level per kind on iOS, Android and C#. See [Logging](./Documentation~/integration-guide.md#logging).
+
+### Fixed
+- Unity 6: popups showing no text in a project upgraded from Unity 2022.3. The SDK updates the unedited TextMesh Pro `TMP_SDF` shader. See [Troubleshooting](./Documentation~/integration-guide.md#troubleshooting).
+- Android: SDK calls stalling when Google Play services never answers for the advertising ID. The SDK now gives up after about 20 seconds.
+- SDK events stopping after the `[Almedia SDK] Bridge` GameObject was destroyed or deactivated.
+- The linking screen not closing after a Google or Facebook sign-up.
+- A link made in a browser next to or over the game not being detected until the game went to the background (iPad on iOS 17+, Android floating browsers).
+- iOS: a double tap on `StartLinking` opening the link twice.
+- iOS: `Initialize` with a new config leaving an SDK screen open.
+- Android: the status not refreshing when returning to the reward hub or an offer screen.
+- Android: dropped notification polls firing `OnErrorOccurred`.
+- Android: SDK failures in the log showing shortened class names.
+- The close button of SDK screens showing alone over the game before the page loaded. The server can now delay it for up to 10 seconds.
+
 ## [1.3.4] - 2026-11-09
 
 ### Added
-- Your own link popup. Derive from `AlmediaLinkPopupController`, supply the visuals, and assign the prefab to the **Link Popup** slot or to a `LinkButton`. The bundled `LinkPopup` is built on the same class. See [Your own popup design](./Documentation~/integration-guide.md#your-own-popup-design).
+- Your own link popup. Derive from `AlmediaLinkPopupController`, supply the visuals, and assign the prefab to the **Link Popup** slot or to a `LinkButton`. The bundled `LinkPopup` is built on the same class. See [Your own popup design](./Documentation~/integration-guide.md#your-own-popup).
     - **Events:** `AlmediaLinkPopupController.OnShown`, `OnCtaClicked` and `OnDismissed` fire for every popup built on the class, with the `AlmediaLinkSource` that opened it. Subscribe once; no popup reference is needed.
     - **Source:** `Almedia.ShowLink(AlmediaLinkSource source)` says where the popup opens from, for example `new AlmediaLinkSource("shop")`. `source.Kind` tells a `LinkButton` tap from a `ShowLink` call, whatever the name. A `LinkButton` reports its **Source Name**, `link_button` by default.
 
@@ -50,7 +97,7 @@ The SDK's API is now `Almedia`, in the `AlmediaSDK` namespace and assembly, with
 - `Almedia` has no `Engage()`. Use `ShowLink()` and `ShowRewardHub()`.
 - `AlmediaEditorMock` drives `Almedia` in the editor.
 
-Existing integrations need no code changes. Code that uses `AlmediaLinkSDK`, `AlmediaLinkConfig` and `AlmediaLink.Models` compiles and behaves as before, and assembly definitions that reference `AlmediaLink` still resolve. The [migration guide](./Documentation~/migration-guide.md) shows how to move code to `Almedia`, and the [AlmediaLink API reference](./Documentation~/almedialink-api-reference.md) documents the existing API. Everything under Added works with both APIs.
+Existing integrations need no code changes. Code that uses `AlmediaLinkSDK`, `AlmediaLinkConfig` and `AlmediaLink.Models` compiles and behaves as before, and assembly definitions that reference `AlmediaLink` still resolve. The [migration guide](./Documentation~/migration-guide.md) shows how to move code to `Almedia`, and the [AlmediaLink API reference](https://github.com/almedia-tm/almedia-sdk/blob/v1.3.2/Documentation~/almedialink-api-reference.md) documents the existing API. Everything under Added works with both APIs.
 
 ### Added
 - Player progress. `Almedia.Progress` holds a linked player's progress in your game: balance, lifetime earnings, pending, completed and expired tasks, and username. It is `null` when there is no progress to show. `OnProgressUpdated` fires on every change. `OnTaskCompleted` and `OnBalanceChanged` report completed tasks and balance changes. Render your UI from `Progress` and use the events for celebrations. The events can repeat, so deduplicate on their `Id`. The editor mocks can emit all three. See [Progress and rewards](./Documentation~/integration-guide.md#progress-and-rewards).

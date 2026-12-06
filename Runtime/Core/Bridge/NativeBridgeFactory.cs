@@ -4,12 +4,7 @@ namespace AlmediaSDK.Bridge
 {
     internal static class NativeBridgeFactory
     {
-        internal const string GameObjectName = "[Almedia SDK] Bridge";
-
         private static INativeBridge _instance;
-        private static AlmediaLinkBridge _bridge;
-
-        internal static AlmediaLinkBridge Bridge => _bridge;
 
 #if UNITY_EDITOR
         internal static EditorMockBridge ActiveMock => _instance as EditorMockBridge;
@@ -19,22 +14,22 @@ namespace AlmediaSDK.Bridge
         internal static void ResetOnDomainReload()
         {
             _instance = null;
-            _bridge = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ListenForQuit()
+        {
+            Application.quitting -= NotifyPlayerQuitting;
+            Application.quitting += NotifyPlayerQuitting;
         }
 
         internal static INativeBridge Create()
         {
-            if (_instance != null && _bridge != null && _bridge.gameObject != null)
+            if (_instance != null)
                 return _instance;
 
-            ReportNameCollision();
-            var go = new GameObject(GameObjectName);
-            go.hideFlags = HideFlags.HideInHierarchy;
-            Object.DontDestroyOnLoad(go);
-            _bridge = go.AddComponent<AlmediaLinkBridge>();
-
 #if UNITY_EDITOR
-            _instance = new EditorMockBridge(_bridge);
+            _instance = new EditorMockBridge();
 #elif UNITY_IOS
             var systemVersion = UnityEngine.iOS.Device.systemVersion;
             if (SupportFloor.IsBelowIosFloor(systemVersion))
@@ -50,34 +45,37 @@ namespace AlmediaSDK.Bridge
             else
                 _instance = new AndroidNativeBridge();
 #else
-            Object.Destroy(go);
-            _bridge = null;
             throw new System.PlatformNotSupportedException(
                 "Almedia SDK only supports iOS and Android player builds.");
 #endif
             return _instance;
         }
 
-        internal static void NotifyPlayerQuitting() => _instance?.NotifyPlayerQuitting();
-
-        // Looked up before ours exists, so any hit is a host object UnitySendMessage could deliver to.
-        private static void ReportNameCollision()
+        // Subscribed to Application.quitting: must not throw.
+        internal static void NotifyPlayerQuitting()
         {
-            var other = GameObject.Find(GameObjectName);
-            if (other == null) return;
-
-            AlmediaLog.Error(
-                $"A GameObject named \"{GameObjectName}\" already exists ({ScenePath(other)}). " +
-                "That name is reserved for the SDK's callback receiver; rename the host object, " +
-                "or native callbacks may never reach the SDK.");
+            try
+            {
+                _instance?.NotifyPlayerQuitting();
+            }
+            catch (System.Exception e)
+            {
+                FailureReport.Bug("Could not notify native that the player is quitting", e);
+            }
         }
 
-        internal static string ScenePath(GameObject go)
+        internal static bool TryReportFailure(string kind, string tag, string message, string errorClass, string detail)
         {
-            var path = go.name;
-            for (var parent = go.transform.parent; parent != null; parent = parent.parent)
-                path = parent.name + "/" + path;
-            return go.scene.name + "/" + path;
+            var bridge = _instance;
+            if (bridge == null) return false;
+            try
+            {
+                return bridge.ReportFailure(kind, tag, message, errorClass, detail);
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
         }
 
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -103,7 +101,7 @@ namespace AlmediaSDK.Bridge
             AlmediaLog.Warning(
                 $"Almedia SDK disabled: this device runs {deviceOs}, below the supported minimum of {requiredOs}. " +
                 "Initialize() will report NotAvailable and every SDK call is inert; the app itself is unaffected.");
-            return new NoOpNativeBridge(_bridge);
+            return new NoOpNativeBridge();
         }
 #endif
     }

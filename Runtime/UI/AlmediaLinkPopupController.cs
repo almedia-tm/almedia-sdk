@@ -58,9 +58,10 @@ namespace AlmediaSDK
         protected void StartLinking()
         {
             if (!TakesTaps) return;
-            Almedia.TrackPopupCtaClick();
-            EventDispatch.Raise(nameof(OnCtaClicked), OnCtaClicked, Source);
-            Almedia.StartLinking(AlmediaPlacementType.Popup);
+            var source = Source;
+            Almedia.TrackPopupCtaClick(PopupName.Link);
+            EventDispatch.Raise(nameof(OnCtaClicked), OnCtaClicked, source);
+            Almedia.StartLinking(source.Placement);
         }
 
         /// <summary>
@@ -71,7 +72,7 @@ namespace AlmediaSDK
         protected void Dismiss()
         {
             if (!TakesTaps) return;
-            Almedia.TrackPopupDismiss();
+            Almedia.TrackPopupDismiss(PopupName.Link);
             EventDispatch.Raise(nameof(OnDismissed), OnDismissed, Source);
             Close();
         }
@@ -95,7 +96,7 @@ namespace AlmediaSDK
                 Source = null;
                 throw;
             }
-            Almedia.TrackPopupShow();
+            Almedia.TrackPopupShow(PopupName.Link);
             EventDispatch.Raise(nameof(OnShown), OnShown, Source);
         }
 
@@ -111,7 +112,7 @@ namespace AlmediaSDK
 
         internal void HandleStatusChanged(AlmediaStatus status)
         {
-            if (status is AlmediaStatus.NotInitialized || status is AlmediaStatus.Eligible) return;
+            if (status is AlmediaStatus.NotInitialized || status.CanShowLink) return;
             Close();
         }
 
@@ -131,7 +132,7 @@ namespace AlmediaSDK
         internal void HandleScreenDismissed(AlmediaScreen screen, AlmediaInAppScreenResult result)
         {
             if (!_isOpen || !_behindLinkingScreen || screen != AlmediaScreen.Linking) return;
-            if (!(result is AlmediaInAppScreenResult.Cancelled) || !(Almedia.Status is AlmediaStatus.Eligible))
+            if (!(result is AlmediaInAppScreenResult.Cancelled) || !Almedia.Status.CanShowLink)
             {
                 Close();
                 return;

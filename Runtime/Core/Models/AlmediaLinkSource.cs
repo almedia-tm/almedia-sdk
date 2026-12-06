@@ -10,8 +10,14 @@ namespace AlmediaSDK
     /// </summary>
     public sealed class AlmediaLinkSource : IEquatable<AlmediaLinkSource>
     {
+        internal const string DefaultLinkButtonName = "link_button";
+
         /// <summary>The source of <see cref="Almedia.ShowLink()"/> called without an argument. Name <c>show_link</c>.</summary>
         public static readonly AlmediaLinkSource ShowLink = new AlmediaLinkSource("show_link", null, AlmediaLinkSourceKind.ShowLink);
+
+        internal static readonly AlmediaLinkSource Notification = new AlmediaLinkSource("notification", null, AlmediaLinkSourceKind.Notification);
+        internal static readonly AlmediaLinkSource ButtonMessage = new AlmediaLinkSource("button_message", null, AlmediaLinkSourceKind.Notification);
+        internal static readonly AlmediaLinkSource BannerMessage = new AlmediaLinkSource("banner_message", null, AlmediaLinkSourceKind.Notification);
 
         /// <summary>A source of kind <see cref="AlmediaLinkSourceKind.ShowLink"/>. A null or empty name reads as <c>custom</c>.</summary>
         public AlmediaLinkSource(string name) : this(name, null, AlmediaLinkSourceKind.ShowLink) { }
@@ -37,6 +43,16 @@ namespace AlmediaSDK
 
         /// <summary>The object the game attached, or null.</summary>
         public object Payload { get; }
+
+        /// <summary>The placement a link that starts from this source reports.</summary>
+        internal AlmediaPlacementType Placement
+            => Kind == AlmediaLinkSourceKind.Notification ? AlmediaPlacementType.Notification : AlmediaPlacementType.Popup;
+
+        internal static AlmediaLinkSource ForLinkButton(string sourceName)
+            => new AlmediaLinkSource(sourceName, null, AlmediaLinkSourceKind.LinkButton);
+
+        internal static AlmediaLinkSource ForButtonMessage(AlmediaButtonNotification message)
+            => message != null && message.Display == AlmediaButtonDisplay.Banner ? BannerMessage : ButtonMessage;
 
         /// <summary>Equal when <see cref="Kind"/> and <see cref="Name"/> are equal. The payload takes no part.</summary>
         public bool Equals(AlmediaLinkSource other)

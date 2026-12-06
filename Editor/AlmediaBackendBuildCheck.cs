@@ -7,7 +7,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
 
-namespace AlmediaLink.Editor
+namespace AlmediaSDK.Editor
 {
     /// <summary>
     /// Fails a non-development player build whose compiled scripts contain a URL of the

@@ -19,7 +19,13 @@ namespace AlmediaSDK
         /// <summary>The offer screen opened by <see cref="Almedia.ShowOffer"/>.</summary>
         public static readonly AlmediaScreen Offer = new AlmediaScreen("offer", nameof(Offer));
 
-        internal static readonly IReadOnlyList<AlmediaScreen> All = new[] { Linking, RewardHub, Offer };
+        /// <summary>The page of a notification action, opened by <see cref="Almedia.PerformAction"/>.</summary>
+        public static readonly AlmediaScreen Notification = new AlmediaScreen("notification", nameof(Notification));
+
+        /// <summary>The boost screen opened by <see cref="Almedia.ShowBoost"/>.</summary>
+        public static readonly AlmediaScreen Boost = new AlmediaScreen("boost", nameof(Boost));
+
+        internal static readonly IReadOnlyList<AlmediaScreen> All = new[] { Linking, RewardHub, Offer, Notification, Boost };
 
         private readonly string _wireName;
         private readonly string _name;
@@ -40,6 +46,8 @@ namespace AlmediaSDK
                 case "linking": screen = Linking; return true;
                 case "reward_hub": screen = RewardHub; return true;
                 case "offer": screen = Offer; return true;
+                case "notification": screen = Notification; return true;
+                case "boost": screen = Boost; return true;
                 default: screen = null; return false;
             }
         }

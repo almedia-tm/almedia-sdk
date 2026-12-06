@@ -1,0 +1,26 @@
+{
+    "name": "Unity.Almedia.AppsFlyer.CodeGen",
+    "rootNamespace": "Unity.Almedia.AppsFlyer.CodeGen",
+    "references": [],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Mono.Cecil.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "ALMEDIA_APPSFLYER7_AUTOCAPTURE"
+    ],
+    "versionDefines": [
+        {
+            "name": "appsflyer-unity-plugin",
+            "expression": "[7.0.0,8.0.0)",
+            "define": "ALMEDIA_APPSFLYER7_AUTOCAPTURE"
+        }
+    ],
+    "noEngineReferences": false
+}

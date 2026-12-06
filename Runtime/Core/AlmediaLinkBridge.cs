@@ -1,108 +1,125 @@
 using System;
-using System.Reflection;
 using UnityEngine;
-using UnityEngine.Scripting;
-using AlmediaSDK.Bridge;
 
 namespace AlmediaSDK
 {
-    [Preserve]
-    internal class AlmediaLinkBridge : MonoBehaviour
+    internal static class AlmediaLinkBridge
     {
         internal static event Action<StatusChangedResponse> StatusChanged;
         internal static event Action<LinkCompletedResponse> LinkCompleted;
         internal static event Action<NotificationsReceivedResponse> NotificationsReceived;
         internal static event Action<InGameRewardGrantResponse> InGameRewardGrantRequested;
         internal static event Action<ProgressUpdatedResponse> ProgressUpdated;
+        internal static event Action<ButtonStateChangedResponse> ButtonStateChanged;
         internal static event Action<TaskCompletedResponse> TaskCompleted;
         internal static event Action<BalanceChangedResponse> BalanceChanged;
+        internal static event Action<ButtonNotificationsResponse> ButtonNotificationsReceived;
         internal static event Action<ErrorCallbackResponse> ErrorOccurred;
         internal static event Action<AlmediaScreen> ScreenPresented;
         internal static event Action<AlmediaScreen, ScreenDismissedResponse> ScreenDismissed;
         internal static event Action<NativeLogResponse> NativeLogReceived;
+        internal static event Action ShowLinkRequested;
 
-        // These strings are the external native contract - the iOS .xcframework and
-        // Android .aar dispatch to these names via UnitySendMessage. Hardcoded literals
-        // (not nameof) so an IDE rename of a method surfaces as a validation failure
-        // at startup rather than silently keeping the list in sync with a broken contract.
-        private static readonly string[] NativeCallbackContract =
+        // The case labels are the native contract: the iOS and Android bridges send these names.
+        internal static void Dispatch(string method, string json)
         {
-            "OnStatusChanged",
-            "OnLinkCompleted",
-            "OnNotifications",
-            "OnInGameRewardGrantRequested",
-            "OnProgressUpdated",
-            "OnTaskCompleted",
-            "OnBalanceChanged",
-            "OnError",
-            "OnScreenPresented",
-            "OnScreenDismissed",
-            "OnNativeLog",
-        };
+            switch (method)
+            {
+                case "OnStatusChanged": OnStatusChanged(json); break;
+                case "OnLinkCompleted": OnLinkCompleted(json); break;
+                case "OnNotifications": OnNotifications(json); break;
+                case "OnInGameRewardGrantRequested": OnInGameRewardGrantRequested(json); break;
+                case "OnProgressUpdated": OnProgressUpdated(json); break;
+                case "OnButtonStateChanged": OnButtonStateChanged(json); break;
+                case "OnTaskCompleted": OnTaskCompleted(json); break;
+                case "OnBalanceChanged": OnBalanceChanged(json); break;
+                case "OnButtonNotifications": OnButtonNotifications(json); break;
+                case "OnError": OnError(json); break;
+                case "OnScreenPresented": OnScreenPresented(json); break;
+                case "OnScreenDismissed": OnScreenDismissed(json); break;
+                case "OnNativeLog": OnNativeLog(json); break;
+                case "OnShowLinkRequested": EventDispatch.Raise(nameof(ShowLinkRequested), ShowLinkRequested); break;
+                default:
+                    AlmediaLog.Warning($"Unknown native callback '{method}'; dropping it.");
+                    break;
+            }
+        }
 
-        public void OnStatusChanged(string json)
+        private static void OnStatusChanged(string json)
         {
             if (!TryParse<StatusChangedResponse>(json, nameof(OnStatusChanged), out var response)) return;
             EventDispatch.Raise(nameof(StatusChanged), StatusChanged, response);
         }
 
-        public void OnLinkCompleted(string json)
+        private static void OnLinkCompleted(string json)
         {
             if (!TryParse<LinkCompletedResponse>(json, nameof(OnLinkCompleted), out var response)) return;
             EventDispatch.Raise(nameof(LinkCompleted), LinkCompleted, response);
         }
 
-        public void OnNotifications(string json)
+        private static void OnNotifications(string json)
         {
             if (!TryParse<NotificationsReceivedResponse>(json, nameof(OnNotifications), out var response)) return;
             EventDispatch.Raise(nameof(NotificationsReceived), NotificationsReceived, response);
         }
 
-        public void OnInGameRewardGrantRequested(string json)
+        private static void OnInGameRewardGrantRequested(string json)
         {
             if (!TryParse<InGameRewardGrantResponse>(json, nameof(OnInGameRewardGrantRequested), out var response)) return;
             EventDispatch.Raise(nameof(InGameRewardGrantRequested), InGameRewardGrantRequested, response);
         }
 
-        public void OnProgressUpdated(string json)
+        private static void OnProgressUpdated(string json)
         {
             if (!TryParse<ProgressUpdatedResponse>(json, nameof(OnProgressUpdated), out var response)) return;
             EventDispatch.Raise(nameof(ProgressUpdated), ProgressUpdated, response);
         }
 
-        public void OnTaskCompleted(string json)
+        private static void OnButtonStateChanged(string json)
+        {
+            if (!TryParse<ButtonStateChangedResponse>(json, nameof(OnButtonStateChanged), out var response)) return;
+            EventDispatch.Raise(nameof(ButtonStateChanged), ButtonStateChanged, response);
+        }
+
+        private static void OnTaskCompleted(string json)
         {
             if (!TryParse<TaskCompletedResponse>(json, nameof(OnTaskCompleted), out var response)) return;
             EventDispatch.Raise(nameof(TaskCompleted), TaskCompleted, response);
         }
 
-        public void OnBalanceChanged(string json)
+        private static void OnBalanceChanged(string json)
         {
             if (!TryParse<BalanceChangedResponse>(json, nameof(OnBalanceChanged), out var response)) return;
             EventDispatch.Raise(nameof(BalanceChanged), BalanceChanged, response);
         }
 
-        public void OnError(string json)
+        private static void OnButtonNotifications(string json)
+        {
+            if (!TryParse<ButtonNotificationsResponse>(json, nameof(OnButtonNotifications), out var response)) return;
+            EventDispatch.Raise(nameof(ButtonNotificationsReceived), ButtonNotificationsReceived, response);
+        }
+
+        private static void OnError(string json)
         {
             if (!TryParse<ErrorCallbackResponse>(json, nameof(OnError), out var response)) return;
             EventDispatch.Raise(nameof(ErrorOccurred), ErrorOccurred, response);
         }
 
-        public void OnScreenPresented(string json)
+        private static void OnScreenPresented(string json)
         {
             if (!TryParse<ScreenPresentedResponse>(json, nameof(OnScreenPresented), out var response)) return;
             if (!TryParseScreen(response.screen, nameof(OnScreenPresented), out var screen)) return;
             EventDispatch.Raise(nameof(ScreenPresented), ScreenPresented, screen);
         }
 
-        public void OnScreenDismissed(string json)
+        private static void OnScreenDismissed(string json)
         {
             if (!TryParse<ScreenDismissedResponse>(json, nameof(OnScreenDismissed), out var response)) return;
             if (!TryParseScreen(response.screen, nameof(OnScreenDismissed), out var screen)) return;
             EventDispatch.Raise(nameof(ScreenDismissed), ScreenDismissed, screen, response);
         }
 
-        public void OnNativeLog(string json)
+        private static void OnNativeLog(string json)
         {
             if (!TryParse<NativeLogResponse>(json, nameof(OnNativeLog), out var log)) return;
             AlmediaLog.LogNative(log);
@@ -117,7 +134,12 @@ namespace AlmediaSDK
             }
             catch (Exception e)
             {
-                AlmediaLog.Error($"Malformed JSON in {methodName}: {e.Message} | payload: {json}");
+                var message = $"Malformed JSON in {methodName}";
+                var detail = $"{e.Message} | payload: {json}";
+                if (methodName == nameof(OnNativeLog))
+                    AlmediaLog.Error($"{message}: {detail}");
+                else
+                    FailureReport.Bug(message, e.GetType().FullName, detail);
                 response = null;
                 return false;
             }
@@ -138,13 +160,6 @@ namespace AlmediaSDK
             return false;
         }
 
-        // Runs before native teardown reaches the job system, so this guarantees every
-        // subsequent UnitySendMessage drops instead of hitting torn-down engine state.
-        private void OnApplicationQuit()
-        {
-            NativeBridgeFactory.NotifyPlayerQuitting();
-        }
-
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         internal static void ResetAllEvents()
         {
@@ -153,26 +168,15 @@ namespace AlmediaSDK
             NotificationsReceived = null;
             InGameRewardGrantRequested = null;
             ProgressUpdated = null;
+            ButtonStateChanged = null;
             TaskCompleted = null;
             BalanceChanged = null;
+            ButtonNotificationsReceived = null;
             ErrorOccurred = null;
             ScreenPresented = null;
             ScreenDismissed = null;
             NativeLogReceived = null;
-        }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        internal static void ValidateNativeContract()
-        {
-            var type = typeof(AlmediaLinkBridge);
-            foreach (var name in NativeCallbackContract)
-            {
-                if (type.GetMethod(name, BindingFlags.Public | BindingFlags.Instance) != null) continue;
-                var msg = $"[AlmediaLink] Native callback '{name}' missing on AlmediaLinkBridge. " +
-                          "The iOS/Android native plugins will fail silently for this event. " +
-                          "A method was likely renamed";
-                AlmediaLog.Error(msg);
-            }
+            ShowLinkRequested = null;
         }
     }
 }

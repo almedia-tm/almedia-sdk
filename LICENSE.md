@@ -1,6 +1,6 @@
 # ALMEDIA SDK LICENSE
 
-This Almedia SDK License (the "**License**") governs Licensee's access to and use of the Almedia software development kit. It is an Exhibit to, and forms part of, the applicable and signed agreement between the parties (the "**Master Agreement**"). Capitalised terms not defined here have the meaning given in the Master Agreement.
+This Almedia SDK License (the "**License**") governs Licensee's access to and use of the Almedia software development kit. It is an Exhibit to, and forms part of, the agreement between the parties under which Almedia makes the SDK available, such as the Link Terms or the Advertiser Terms together with the applicable order form (the "**Master Agreement**"). Capitalised terms not defined here have the meaning given in the Master Agreement.
 
 **Almedia:** Almedia GmbH, Koppenstr. 8, 10243 Berlin (HRB 252752 B, VAT-ID DE334899614), Germany ("**Almedia**", "**we**", "**us**").
 
@@ -8,13 +8,13 @@ This Almedia SDK License (the "**License**") governs Licensee's access to and us
 
 ## 1. Definitions
 
-**SDK**: the Almedia software development kit supplied by Almedia as a Unity package, comprising the Unity Layer and the Native Libraries (which Almedia may supply together or, at its discretion, separately), together with the Documentation and any updates Almedia makes available. The SDK excludes Third-Party Components (§ 6).
+**SDK**: the Almedia software development kit, in whichever form Almedia supplies it (as a Unity package, a Swift package, an Android library, or any other form Almedia makes available), comprising the Native Libraries and, where supplied, the Unity Layer, together with the Documentation and any updates Almedia makes available. Almedia may supply the Unity Layer and the Native Libraries together or, at its discretion, separately. The SDK excludes Third-Party Components (§ 6).
 
-**Unity Layer**: the C# scripts, UI prefabs, shaders, materials, settings assets and editor tooling supplied in **source form**.
+**Unity Layer**: the C# scripts, UI prefabs, shaders, materials, settings assets and editor tooling supplied in **source form** as part of the Unity package. No Unity Layer is supplied with the native packages.
 
-**Native Libraries**: the platform plugins supplied in **object-code form** (Android .aar files; iOS .xcframework).
+**Native Libraries**: the platform libraries supplied in **object-code form** (Android .aar files; iOS .xcframework, including when packaged for Swift Package Manager or CocoaPods), whether bundled in the Unity package or supplied as stand-alone packages through Swift Package Manager (SPM), CocoaPods or a Maven repository.
 
-**Application**: a Licensee software application (e.g. a Unity game for Android or iOS) developed and published by Licensee into which the SDK is integrated.
+**Application**: a Licensee software application (e.g. a game for Android or iOS, built with Unity or natively) developed and published by Licensee into which the SDK is integrated.
 
 **Integration Key**: the credential issued by Almedia that enables the SDK; issued only after the Master Agreement is in effect.
 
@@ -24,11 +24,11 @@ This Almedia SDK License (the "**License**") governs Licensee's access to and us
 
 ## 2. Licence grant
 
-2.1 Access to the SDK is provided through Almedia-controlled distribution (e.g. a package repository or Git URL) and is conditioned on the Master Agreement being in effect. Subject to the Master Agreement and Licensee's compliance with this License, Almedia grants Licensee the following licences, in each case worldwide and royalty-free:
+2.1 Almedia makes the SDK available through distribution channels of its choosing (e.g. a Git URL, a package repository, or a public package index such as Maven Central, CocoaPods or the Swift Package Index). Obtaining the SDK from such a channel grants no licence by itself; all use is conditioned on the Master Agreement being in effect. Subject to the Master Agreement and Licensee's compliance with this License, Almedia grants Licensee the following licences, in each case worldwide and royalty-free:
 
 **(a) Unity Layer - permissive.** A non-exclusive licence to use, reproduce, modify, adapt, create derivative works of, and retain the Unity Layer, and to distribute it as compiled within Applications. Licensee may use the Unity Layer in whole, in part, modified, or not at all.
 
-**(b) Native Libraries - limited.** A non-exclusive, non-transferable, non-sublicensable (except under § 4), revocable licence, for the Term, to incorporate and use the Native Libraries, in object-code form, solely as compiled within Applications and distributed via authorised app stores (including the Apple App Store and Google Play) to end users of those Applications.
+**(b) Native Libraries - limited.** A non-exclusive, non-transferable, non-sublicensable (except under § 4), revocable licence, for the term of this License, to incorporate and use the Native Libraries, in object-code form, solely as compiled within Applications and distributed via authorised app stores (including the Apple App Store and Google Play) to end users of those Applications.
 
 2.2 No other use is licensed. The SDK is licensed, not sold.
 
@@ -66,11 +66,11 @@ The SDK incorporates or resolves Third-Party Components that are licensed under 
 
 ## 7. Confidentiality
 
-The Native Libraries (including their object code, structure and organisation), the Documentation and the Integration Key constitute Almedia's confidential information. Licensee shall protect them with at least reasonable care and shall not disclose them except to its personnel and contractors who need access for the licensed purpose and are bound by equivalent confidentiality obligations. The Unity Layer is supplied in source form and is not subject to the confidentiality obligations in this § 7, without prejudice to Almedia's ownership of the Unity Layer under § 3. This § 7 applies independently of, and in addition to, the intellectual-property rights in § 3. Licensee shall implement reasonable technical and organisational measures to safeguard the Native Libraries and the Integration Key against extraction, separation, disclosure or unauthorised use, and shall notify Almedia without undue delay upon becoming aware of any loss, compromise or unauthorised use of the Integration Key or the Native Libraries.
+The Integration Key and any Documentation that Almedia does not make publicly available constitute Almedia's confidential information. Licensee shall protect them with at least reasonable care and shall not disclose them except to its personnel and contractors who need access for the licensed purpose and are bound by equivalent confidentiality obligations. The Unity Layer and the Native Libraries are not subject to the confidentiality obligations in this § 7, without prejudice to Almedia's ownership under § 3 and the restrictions in § 5 (including § 5.1 (a) to (e)). This § 7 applies independently of, and in addition to, the intellectual-property rights in § 3. Licensee shall implement reasonable technical and organisational measures to safeguard the Integration Key against disclosure or unauthorised use, and shall notify Almedia without undue delay upon becoming aware of any loss, compromise or unauthorised use of the Integration Key.
 
 ## 8. Trademarks
 
-This License grants no right to use Almedia's names, logos or marks (including "**Almedia**", "**Link**" and "**Almedia Link**"), except as reasonably necessary to factually describe the integration of the SDK.
+This License grants no right to use Almedia's names, logos or marks (including "**Almedia**", "**Freecash**", "**Link**" and "**Almedia Link**"), except as reasonably necessary to factually describe the integration of the SDK.
 
 ## 9. Data protection
 

@@ -1,9 +1,8 @@
-using AlmediaLink.Models;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace AlmediaLink.UI
+namespace AlmediaSDK.UI
 {
     [DisallowMultipleComponent]
     public class NotificationRowView : MonoBehaviour
@@ -16,7 +15,7 @@ namespace AlmediaLink.UI
         [SerializeField] private TMP_Text _timestampText;
         [SerializeField] private Button _button;
 
-        private string _notificationId;
+        private AlmediaNotification _notification;
 
         private void Awake()
         {
@@ -32,9 +31,13 @@ namespace AlmediaLink.UI
                 _button.onClick.RemoveListener(HandleClick);
         }
 
+        /// <summary>Whether the labels of this row can draw the title and the message of <paramref name="notification"/>.</summary>
+        internal bool CanShow(AlmediaNotification notification)
+            => GlyphCoverage.Covers(_titleText, notification.Title) && GlyphCoverage.Covers(_messageText, notification.Message);
+
         public void Populate(AlmediaNotification notification)
         {
-            _notificationId = notification.Id;
+            _notification = notification;
             if (_titleText != null)
                 _titleText.text = notification.Title ?? "";
             if (_messageText != null)
@@ -45,8 +48,8 @@ namespace AlmediaLink.UI
 
         private void HandleClick()
         {
-            if (string.IsNullOrEmpty(_notificationId)) return;
-            AlmediaLinkSDK.TrackNotificationClick(_notificationId);
+            if (string.IsNullOrEmpty(_notification?.Id)) return;
+            AlmediaUIManager.TapNotification(_notification);
         }
     }
 }

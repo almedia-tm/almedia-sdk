@@ -2,7 +2,7 @@
 
 This guide walks through integrating the Almedia SDK into a Unity game, from a fresh install through to a working linking flow and reward notifications. The companion document is the [API reference](./api-reference.md).
 
-Integrations built on the `AlmediaLink` API of releases before 1.3.0 keep working. The [migration guide](./migration-guide.md) shows how to move them to `Almedia`.
+The [migration guide](./migration-guide.md) moves integrations built on the `AlmediaLink` API of earlier releases to `Almedia`.
 
 ---
 
@@ -22,17 +22,18 @@ Integrations built on the `AlmediaLink` API of releases before 1.3.0 keep workin
 12. [The linking flow](#the-linking-flow)
 13. [Reward hub](#reward-hub)
 14. [Offers](#offers)
-15. [Pausing your game](#pausing-your-game)
-16. [Reward notifications](#reward-notifications)
-17. [In-game reward grants](#in-game-reward-grants)
-18. [Progress and rewards](#progress-and-rewards)
-19. [iOS - App Tracking Transparency](#ios---app-tracking-transparency)
-20. [Android - Gradle dependencies](#android---gradle-dependencies)
-21. [Logging](#logging)
-22. [Error handling](#error-handling)
-23. [Crash symbolication](#crash-symbolication)
-24. [Editor and play mode](#editor-and-play-mode)
-25. [Troubleshooting](#troubleshooting)
+15. [Boosts](#boosts)
+16. [Pausing your game](#pausing-your-game)
+17. [Reward notifications](#reward-notifications)
+18. [In-game reward grants](#in-game-reward-grants)
+19. [Progress and rewards](#progress-and-rewards)
+20. [iOS - App Tracking Transparency](#ios---app-tracking-transparency)
+21. [Android - Gradle dependencies](#android---gradle-dependencies)
+22. [Logging](#logging)
+23. [Error handling](#error-handling)
+24. [Crash symbolication](#crash-symbolication)
+25. [Editor and play mode](#editor-and-play-mode)
+26. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -50,13 +51,11 @@ The SDK is split into three layers:
 
 ## Threading
 
-Call every SDK method on the **Unity main thread**. This includes `Initialize`, `ShowLink`, `StartLinking`, `ShowRewardHub` and `ShowOffer`. A call from another thread can fail. Callbacks from other SDKs, such as remote config, login or ads, can run on a background thread. Move to the main thread before you call the SDK from one.
+Call every SDK method on the **Unity main thread**. This includes `Initialize`, `ShowLink`, `StartLinking`, `ShowRewardHub`, `ShowOffer` and `ShowBoost`. A call from another thread can fail. Callbacks from other SDKs, such as remote config, login or ads, can run on a background thread. Move to the main thread before you call the SDK from one.
 
-Every public event on `Almedia` - `OnStatusChanged`, `OnLinkCompleted`, `OnNotificationsReceived`, `OnInGameRewardGrantRequested`, `OnProgressUpdated`, `OnTaskCompleted`, `OnBalanceChanged`, `OnErrorOccurred`, `OnScreenPresented`, `OnScreenDismissed`, `OnLog` - fires on the **Unity main thread**. Handlers can touch `GetComponent`, `transform`, `UnityEngine.UI` elements, and any other Unity API directly. They can also call SDK methods.
+Every public event on `Almedia` - `OnStatusChanged`, `OnLinkCompleted`, `OnNotificationsReceived`, `OnInGameRewardGrantRequested`, `OnProgressUpdated`, `OnTaskCompleted`, `OnBalanceChanged`, `OnButtonStateChanged`, `OnButtonNotificationsReceived`, `OnErrorOccurred`, `OnScreenPresented`, `OnScreenDismissed`, `OnLog` - fires on the **Unity main thread**. So do `OnShown`, `OnCtaClicked` and `OnDismissed` on `AlmediaLinkPopupController`. Handlers can touch `GetComponent`, `transform`, `UnityEngine.UI` elements, and any other Unity API directly. They can also call SDK methods.
 
-Internally, the native SDKs perform I/O off the main thread and post results back via `UnitySendMessage`, which Unity always delivers on the main thread. The editor mock bridge uses coroutines, which run on the main thread as well, so the threading contract is identical in the editor and on device.
-
-`UnitySendMessage` addresses its target by name. The SDK receives on a persistent GameObject it creates at `Initialize`, named `[Almedia SDK] Bridge` and hidden from the Hierarchy. That name is reserved: do not give any object in your project the same name, and do not rename, destroy or deactivate the SDK's object.
+Internally, the native SDKs perform I/O off the main thread, and the SDK delivers their results on the main thread. The editor mock bridge uses coroutines, which run on the main thread as well, so the threading contract is identical in the editor and on device.
 
 ---
 
@@ -74,6 +73,7 @@ Additional requirements:
 - An **iOS integration key** and an **Android integration key** issued by Almedia.
 - For iOS builds: a non-empty `NSUserTrackingUsageDescription` in the final `Info.plist` (required for ATT-gated IDFA reading). The SDK writes a default value on build - see [iOS - App Tracking Transparency](#ios---app-tracking-transparency).
 - For Android builds: `minSdkVersion 23` (or higher) in the Gradle template.
+- On Unity 6: nothing to do for TMP Essential Resources imported on Unity 2022.3. The SDK updates the one shader its popups need - see [Troubleshooting](#troubleshooting).
 
 The SDK ships with **zero third-party runtime dependencies on the Unity side**. The native plugins pull standard AndroidX and Kotlin libraries - see [Android - Gradle dependencies](#android---gradle-dependencies).
 
@@ -130,7 +130,33 @@ Open **Almedia → Settings**. The Settings window has five sections:
 | Polling Interval (sec)         | no       | 30      | Frequency of notification polls when polling is enabled and the backend sets no interval. Minimum 5. |
 | Enable Default Notification UI | no       | true    | When off, the SDK does not show its built-in notification card or activity overlay; host code receives `OnNotificationsReceived` and renders them. |
 | Auto-Initialize From Prefabs   | no       | on      | A `LinkButton` prefab initializes the SDK with these settings when nothing else has - see [Initialize the SDK](#initialize-the-sdk). |
-| Disabled Features              | no       | none    | One toggle each for Linking, Reward Hub, Offer and Notifications. Tick what this game hides from every player - see [Disabled features](#disabled-features). Enable Default Notification UI decides whose UI renders notifications; Notifications here decides whether the player gets any. |
+| Disabled Features              | no       | none    | One toggle each for Linking, Reward Hub, Offer, Notifications and Messages. Tick what this game hides from every player - see [Disabled features](#disabled-features). Enable Default Notification UI decides whose UI renders notifications; Notifications here decides whether the player gets any. |
+
+### Game
+
+The link popup and the offer popup show these. All are optional.
+
+| Field           | Default | Notes |
+|-----------------|---------|-------|
+| Game Name       | empty   | The game's name as both popups print it. Empty uses the Product Name from Player Settings. |
+| Game Icon       | empty   | Shown next to the Freecash icon. Empty hides the game's tile. |
+| Currency Icon   | empty   | Icon of the in-game currency the player gets for linking. |
+| Currency Amount | 0       | How much of that currency the player gets. |
+| Currency Name   | empty   | The currency's name as the popup prints it after the amount, for example `coins`. |
+
+The link popup shows the currency row, for example "+300 coins, Instantly in Word Farm", only while the icon, the amount and the name are all set. Sprites of about 256 px are enough for both icons.
+
+The offer popup takes its reward from its own fields, since an offer can pay a different reward than linking:
+
+| Field                 | Default | Notes |
+|-----------------------|---------|-------|
+| Offer Currency Icon   | empty   | Icon of the in-game currency the player gets for an offer. |
+| Offer Currency Amount | 0       | How much of that currency the player gets. |
+| Offer Currency Name   | empty   | The currency's name as the popup prints it after the amount, for example `gems`. |
+
+While all three are set, step 3 of the offer popup reads, for example, "+50 gems, Instantly in Word Farm", and its button carries the icon and the amount. Otherwise step 3 shows the cash-out step and the button has no badge.
+
+The popups' font draws the languages listed in [Japanese and Korean text](#japanese-and-korean-text). A game name or currency name with other characters is drawn with your TextMesh Pro fallback fonts. Without a fallback font that has them, the popup leaves the name out and logs a warning.
 
 
 ---
@@ -141,7 +167,7 @@ The SDK ships with sensible defaults. Customization is available at three levels
 
 ### Level 1 - Text and colors
 
-**Almedia → Settings** exposes visible string and primary color on the link popup, notification card, and activity overlay. Edit those fields directly - the built-in prefabs read the settings asset and apply it **at runtime**. No code and no writable prefab are needed. To preview your changes, enter **Play mode** - the editor mock bridge drives the UI, so the popup, notification card, and overlay render with your settings.
+**Almedia → Settings** exposes the game and the in-game currencies the link popup and the offer popup show, the notification card's background color and the activity overlay's title. Edit those fields directly - the built-in prefabs read the settings asset and apply it **at runtime**. No code and no writable prefab are needed. To preview your changes, enter **Play mode** - the editor mock bridge drives the UI, so the popup, notification card, and overlay render with your settings.
 
 > The settings asset is the **default layer**. A host runtime theming or localization system (Unity Localization Package's `LocalizeStringEvent`, dynamic theming, etc.) attached to a UI element still wins, because those components initialize *after* the SDK applies the settings. To fully hand-author a prefab, see Level 2 and untick its **Apply Host Settings** checkbox so these settings are not overlaid onto it.
 
@@ -149,20 +175,47 @@ The SDK ships with sensible defaults. Customization is available at three levels
 
 For anything beyond text and primary colors (layout changes, custom fonts, additional elements, full re-skin):
 
-1. Right-click the default prefab in `Packages/com.almedia.sdk/Runtime/Prefabs/LinkPopup.prefab` (or `NotificationCard.prefab`, `ActivityOverlay.prefab`) and choose **Create → Prefab Variant**.
+1. Right-click the default prefab in `Packages/com.almedia.sdk/Runtime/Prefabs/LinkPopup.prefab` (or `OfferPopup.prefab`, `LinkButton.prefab`, `LinkBanner.prefab`, `NotificationCard.prefab`, `ActivityOverlay.prefab`) and choose **Create → Prefab Variant**.
 2. Save the variant into a host-owned folder, for example `Assets/UI/Almedia/MyLinkPopup.prefab`.
-3. Edit the variant freely. Keep the same root component (`LinkPopupController`, etc.); the SDK looks up serialized references on the root.
+3. Edit the variant freely. Keep the same root component (`LinkPopupController`, etc.); the SDK looks up serialized references on the root. `LinkPopup` has a `Portrait` and a `Landscape` layout. Change both.
 4. Assign the variant where the SDK takes it from:
    - **Link popup** → the `LinkButton` prefab's (or your scene instance's) **Link Popup** field. For `ShowLink()`, **Almedia → Settings → Default UI Prefabs → Link Popup**.
-   - **Notification card / activity overlay** → **Almedia → Settings → Default UI Prefabs**.
+   - **Offer popup / notification card / activity overlay / link banner** → **Almedia → Settings → Default UI Prefabs**.
+   - **Link button** → your scene, in place of the bundled prefab.
 
 The SDK instantiates the variant instead of the default. If you hand-author the variant's strings and colors, untick **Apply Host Settings** on its root so the Level 1 settings are not overlaid at runtime; leave it ticked to keep the variant themable from settings. Properties you don't change in the variant continue to inherit from the base prefab and receive SDK updates on package upgrade.
 
+A label of the bundled prefabs shrinks to three quarters of its size for a longer text, then ends in an ellipsis. The labels of `LinkButtonA` to `LinkButtonD` hold about 14 characters.
+
+These labels have **Auto Size** on. A **Font Size** set in a variant has no effect on them. In the variant, change **Max** and **Min** under **Auto Size Options**, or untick **Auto Size** on the label.
+
 ### Level 3 - Build your own UI
 
-Disable the default notification UI in settings, then implement the visuals directly by subscribing to `OnNotificationsReceived`, `OnStatusChanged`, and `OnLinkCompleted`. The SDK still drives status, notification fetching, and linking; the host manages the UI flow. For the link popup, derive from `AlmediaLinkPopupController` instead; see [Your own popup design](#your-own-popup-design).
+Derive from the SDK's controller for the UI you replace, supply your own visuals, and assign a prefab carrying your class where the bundled prefab goes. The SDK instantiates it, drives it, and reports the same show, dismiss and tap events as for the bundled prefabs.
 
-Disabling the toggle also clears the notification prefab references to the bundled SDK prefabs, so those prefabs and their art stay out of your build. A prefab you assigned yourself stays assigned - and, like any asset your project references, still ships.
+- **Notifications** - derive from `AlmediaNotificationsController` and assign the prefab to **Almedia → Settings → Default UI Prefabs → Notification Card**. See [Your own notification UI](#your-own-notification-ui).
+- **Link popup** - derive from `AlmediaLinkPopupController` and assign the prefab to the **Link Popup** slot, or to the `LinkButton`'s **Link Popup** field. See [Your own popup](#your-own-popup).
+- **Offer popup** - derive from `AlmediaOfferPopupController` and assign the prefab to **Almedia → Settings → Default UI Prefabs → Offer Popup**. See [Your own offer popup](#your-own-offer-popup).
+- **Link button** - derive from `AlmediaLinkButtonController` and put the prefab in your Canvas. See [Your own Link button](#your-own-link-button).
+- **Link banner** - derive from `AlmediaLinkBannerController` and assign the prefab to **Almedia → Settings → Default UI Prefabs → Link Banner**.
+
+`OnNotificationsReceived` keeps firing for every batch, for badges, logging and your own analytics. A UI built on the event alone reports nothing to Almedia.
+
+**Enable Default Notification UI** decides whether the SDK shows the prefab in the Notification Card slot at all. Turning it off clears the bundled prefabs from the slots, so they and their art stay out of your build. A prefab you assigned yourself stays assigned and, like any asset your project references, still ships.
+
+### Japanese and Korean text
+
+The text of a message follows the language of the device. The bundled fonts draw English, Spanish, French, German, Portuguese, Italian, Dutch, Polish, Swedish, Turkish and Danish. They hold no Japanese or Korean characters.
+
+To show Japanese or Korean text, give TextMeshPro a fallback font asset for that language. Add it to **Fallback Font Assets** in **Edit → Project Settings → TextMesh Pro → Settings**. A game that loads its fonts per language can add the asset from code instead, before the SDK shows any UI:
+
+```csharp
+TMP_Settings.fallbackFontAssets.Add(japaneseFontAsset);
+```
+
+Without such a font, the bundled UI does not show a text it cannot draw in full. The SDK logs a warning when it drops a message for that reason.
+
+The same holds for other scripts, such as Cyrillic. The bold labels of the bundled UI draw the characters of a fallback font in that font's own weight.
 
 ---
 
@@ -217,7 +270,7 @@ Rules:
   UpdateUi(Almedia.Status);
   Almedia.OnStatusChanged += UpdateUi;
   ```
-- **Do not pass keys in code when they are already set in `AlmediaLinkSettings`.** The keys on `AlmediaConfig` are runtime overrides. A non-empty config value wins; an empty value falls back to the settings asset. The platform-correct key is selected automatically (`UNITY_IOS` → iOS key, `UNITY_ANDROID` → Android key).
+- **Do not pass keys in code when they are already set in `AlmediaSettings`.** The keys on `AlmediaConfig` are runtime overrides. A non-empty config value wins; an empty value falls back to the settings asset. The platform-correct key is selected automatically (`UNITY_IOS` → iOS key, `UNITY_ANDROID` → Android key).
 - **Pass an `AccountId` when available.** This is the host's internal player ID. It is opaque to Almedia; keep its format stable so the same player is recognized across sessions.
 - **Pass advertising identifiers when available.** All nine improve attribution: `AccountId`, `Idfa` (iOS), `Idfv` (iOS), `Gaid` (Android), `Asid` (Android App Set ID), `Oaid` (Huawei/CN), `AdjustDeviceId`, `AppsFlyerId`, `TenjinAnalyticsInstallationId`. On Android the native SDK collects identifiers on its own where the platform allows. Identifiers that don't apply to the current platform are ignored by the native SDK, so they can be set unconditionally. Pass empty strings or omit the rest when unavailable. `Idfv` is optional: when omitted the iOS SDK collects it automatically; supply a value only to override the device-issued one. `AdjustDeviceId`, `AppsFlyerId` and `TenjinAnalyticsInstallationId` are collected automatically too: when the Adjust, AppsFlyer or Tenjin SDK is in the app and the backend has enabled it for your integration, the native SDK reads the ID the vendor SDK has stored on the device, so passing them is only needed to override that value.
 
@@ -227,7 +280,7 @@ Rules:
 
 ### Config-vs-settings precedence
 
-When `Initialize` runs, the SDK merges any supplied `config` with `AlmediaLinkSettings`:
+When `Initialize` runs, the SDK merges any supplied `config` with `AlmediaSettings`:
 
 | Field                              | Priority order |
 |------------------------------------|----------------|
@@ -258,8 +311,8 @@ The two combine as a union: the asset is the floor for every player, code adds f
 | Feature         | What the player does not get |
 |-----------------|------------------------------|
 | `Linking`       | The linking entry point. Status reads `NotAvailable` with reason `Disabled`, so the bundled `LinkButton` hides. A player who already linked is untouched. |
-| `RewardHub`     | The reward hub. `CanShowRewardHub` is false on a `Linked` status and `ShowRewardHub()` is a no-op. |
-| `Offer`         | The offer screen. `CanShowOffer` is false on a `Linked` status and `ShowOffer()` is a no-op. |
+| `RewardHub`     | The reward hub. `CanShowRewardHub` is false and `ShowRewardHub()` is a no-op. |
+| `Offer`         | The offer screen and the offer popup. `CanShowOffer` is false, `ShowOffer()` shows no popup and opens nothing, and `StartOffer()` is a no-op. |
 | `Notifications` | Any Almedia notification, in the SDK's UI or yours. Reward grants still arrive. |
 
 The set is declared at initialization only. There is no runtime call; a game whose remote config arrives late re-initializes with the new set, and `Initialize` with a different set already re-initializes. The backend enforces the declaration and the SDK reacts to the status it returns, so nothing else in your integration changes. In the Editor, `AlmediaEditorMock.EmitStatus(new AlmediaStatus.NotAvailable("disabled"))` models a player whose linking is disabled.
@@ -285,7 +338,7 @@ NotInitialized
   └── Disabled ── integration killswitch - backend disabled this app
 ```
 
-Each status is a nested class of [`AlmediaStatus`](./api-reference.md#almediastatus) and carries its own data. `Linked` carries `CanShowRewardHub` and `CanShowOffer`. `NotAvailable` carries `Reason` and `RawReason`. Test a status with a type pattern:
+Each status is a nested class of [`AlmediaStatus`](./api-reference.md#almediastatus). Every status carries `CanShowLink`, `CanShowRewardHub`, `CanShowOffer` and `CanShowBoost`, whatever its type. `NotAvailable` also carries `Reason` and `RawReason`. Drive your entry points from the flags; test the type only when you need the Link state itself:
 
 ```csharp
 using AlmediaSDK;
@@ -300,30 +353,16 @@ private void OnDisable() => Almedia.OnStatusChanged -= Refresh;
 
 private void Refresh(AlmediaStatus status)
 {
-    switch (status)
-    {
-        case AlmediaStatus.Eligible:
-            linkButton.SetActive(true);
-            rewardsButton.SetActive(false);
-            offerButton.SetActive(false);
-            break;
-        case AlmediaStatus.Linked linked:
-            linkButton.SetActive(false);
-            rewardsButton.SetActive(linked.CanShowRewardHub);
-            offerButton.SetActive(linked.CanShowOffer);
-            break;
-        default:
-            linkButton.SetActive(false);
-            rewardsButton.SetActive(false);
-            offerButton.SetActive(false);
-            break;
-    }
+    linkButton.SetActive(status.CanShowLink);
+    rewardsButton.SetActive(status.CanShowRewardHub);
+    offerButton.SetActive(status.CanShowOffer);
+    boostButton.SetActive(status.CanShowBoost);
 }
 ```
 
-Keep the `default` branch. A later version can add statuses.
+When you `switch` on the status, keep a `default` branch. A later version can add statuses.
 
-`OnStatusChanged` fires on the first status after `Initialize` and on every change after it, including a flag change while the player stays linked and a change of the `NotAvailable` reason. `Almedia.Status` already holds the new value when it fires. Use it both for one-shot setup that should happen once the SDK has resolved (skip `NotInitialized` and use a guard flag) and for live UI that mirrors the current state - the built-in `LinkButton` shows or hides itself the same way.
+`OnStatusChanged` fires on the first status after `Initialize` and on every change after it, including a change of a screen flag alone and a change of the `NotAvailable` reason. `Almedia.Status` already holds the new value when it fires. Use it both for one-shot setup that should happen once the SDK has resolved (skip `NotInitialized` and use a guard flag) and for live UI that mirrors the current state - the built-in `LinkButton` shows or hides itself the same way.
 
 When `Initialize` runs again with a different configuration, the status returns to `NotInitialized`, `OnStatusChanged` reports it, and the status then resolves again.
 
@@ -347,7 +386,7 @@ Two values are named. `Holdout`: for a small share of eligible players the Link 
 
 ### What can actually be shown
 
-The status tells you whether the service is available to the player. It does **not** tell you whether a given screen will open. A `Linked` player can have no reward hub, and an offer can appear or disappear mid-session. `CanShowRewardHub` and `CanShowOffer` on the `Linked` status answer that question - check them before calling `ShowRewardHub()` or `ShowOffer()`. A flag change arrives as a new `Linked` status through `OnStatusChanged`, including while the player stays linked, so the `Refresh` handler above keeps every button current.
+The status type tells you where the player stands with Link. It does **not** tell you whether linking or a given screen will open. The backend decides that per entry point: a `Linked` player can have no reward hub, a player who is not linked can have one, and an offer can appear or disappear mid-session. `CanShowLink`, `CanShowRewardHub` and `CanShowOffer` answer that question on every status - check them before calling `ShowLink()`, `ShowRewardHub()` or `ShowOffer()`. They do not promise the screen loads or the linking succeeds. A flag change arrives as a new status through `OnStatusChanged`, also when the type stays the same, so the `Refresh` handler above keeps every button current.
 
 If you use the bundled `LinkButton`, this is already handled.
 
@@ -355,26 +394,82 @@ If you use the bundled `LinkButton`, this is already handled.
 
 ## Show the Link Button
 
-The simplest integration is dropping one of the four prebuilt button prefabs into a Canvas. With the integration keys in **Almedia → Settings**, that is the whole integration. The button [initializes the SDK](#initialize-the-sdk) by itself when nothing else has and **Auto-Initialize From Prefabs** is on.
+The simplest integration is dropping one of the five prebuilt button prefabs into a Canvas. With the integration keys in **Almedia → Settings**, that is the whole integration. The button [initializes the SDK](#initialize-the-sdk) by itself when nothing else has and **Auto-Initialize From Prefabs** is on.
 
 1. From the package, drag one of these into the scene's Canvas:
-   - `Packages/com.almedia.sdk/Runtime/Prefabs/LinkButtonA.prefab`
-   - `LinkButtonB.prefab`
-   - `LinkButtonC.prefab`
-   - `LinkButtonD.prefab`
+   - `Packages/com.almedia.sdk/Runtime/Prefabs/LinkButton.prefab` - the icon with the augmentations below
+   - `LinkButtonA.prefab` to `LinkButtonD.prefab` - two visual states, no augmentations
 2. Position it as desired.
-3. Press Play. The button is two-state and stays visible as much as possible:
+3. Press Play. The button shows what Almedia decides for the player, and stays hidden while there is nothing to show:
 
 | Player status | Button | Tapping it |
 |---|---|---|
-| `Eligible` | visible - linking entry | opens the `LinkPopup` (which starts linking) |
-| `Linked`, reward hub available | visible - rewards entry | opens the reward hub |
-| `Linked`, no reward hub | hidden | - |
-| anything else | hidden | - |
+| linking available (`CanShowLink`), with a state | visible - linking entry | opens the `LinkPopup` (which starts linking), unless the state names another action |
+| otherwise, reward hub available, with a state | visible - rewards entry | opens the reward hub, unless the state names another action |
+| otherwise, with a state that opens a page | visible - rewards entry | opens the page, in the game or in the browser |
+| a state whose action the status does not allow, or no state | hidden | - |
 
-A linked player whose reward hub the backend has withdrawn gets no button rather than one that opens nothing, and the button reappears by itself if the hub comes back - it tracks [`CanShowRewardHub`](#what-can-actually-be-shown) live. Promo analytics follow what the player saw, so that case reports `promo_load` with `Hidden`.
+Almedia sends the button's content: a default for each status, and snapshots for a linked player. A snapshot can name a status indicator (a lock, a check, a pending mark), a badge such as `CLAIM`, and the action a tap performs. `LinkButton` renders all of it; `LinkButtonA` to `LinkButtonD` keep their two visual states. A player whose status does not allow the state's action gets no button rather than one that opens nothing, and the button reappears by itself when the action becomes possible, as when the reward hub comes back. Promo analytics follow what the player saw, including the hidden state.
+
+Almedia also sends temporary messages: a greeting, a reward that is ready, the next goal. A `bubble` shows next to the button for a few seconds, one at a time. A `banner` shows at the top of the screen through the prefab in **Almedia → Settings → Default UI Prefabs → Link Banner**, while **Enable Default Notification UI** is on. The bundled UI shows each message once.
+
+Three controls on the button are yours, and a backend update never overrides them: **Presentation enabled** hides the whole button, for gameplay or a cutscene; **Messages enabled** keeps the button but suppresses its speech bubbles, while banners still show; **Motion enabled** on the bundled button turns the motion off. A hidden button keeps the latest state and records no impression; when it comes back it shows what is valid then, and replays no expired message. Toggle them from code through `PresentationEnabled` and `MessagesEnabled` on the component, and `MotionEnabled` on `LinkButtonController`.
+
+```csharp
+[SerializeField] private AlmediaLinkButtonController _linkButton;
+
+void OnGameplayStarted() => _linkButton.PresentationEnabled = false;
+void OnLobbyShown() => _linkButton.PresentationEnabled = true;
+```
+
+Keep a reference to the component: a hidden button's GameObject is inactive, so a search for active objects does not find it.
 
 The bundled UI needs an active `EventSystem` in the scene to receive taps. A bundled prefab shown without one logs a warning through `OnLog` that names the prefab and the scene.
+
+In Play Mode, right-click the `LinkButtonController` component and pick a **Preview** to see each state with the editor mock, which also resolves a default state for every status on its own.
+
+### Your own Link button
+
+Derive from `AlmediaLinkButtonController`, build a prefab with your visuals, and put it in your Canvas. The SDK decides what the button shows, activates the GameObject while there is something to show, hands it messages one at a time and records the impressions. You render and route the taps.
+
+```csharp
+using AlmediaSDK;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class MyLinkButton : AlmediaLinkButtonController
+{
+    [SerializeField] private Button _button;
+    [SerializeField] private TMP_Text _badge;
+    [SerializeField] private GameObject _bubble;
+    [SerializeField] private TMP_Text _bubbleText;
+    [SerializeField] private Button _bubbleButton;
+
+    protected override void Awake()
+    {
+        _button.onClick.AddListener(PerformButtonAction);
+        _bubbleButton.onClick.AddListener(() => PerformMessageAction());
+        base.Awake();
+    }
+
+    protected override void ApplyState(AlmediaButtonState state)
+    {
+        _badge.gameObject.SetActive(state?.Badge != null);
+        _badge.text = state?.Badge ?? "";
+    }
+
+    protected override void ShowMessage(AlmediaButtonNotification message)
+    {
+        _bubbleText.text = message.Headline;
+        _bubble.SetActive(true);
+    }
+
+    protected override void HideMessage() => _bubble.SetActive(false);
+}
+```
+
+`ApplyState` receives `null` to hide every part; the base then deactivates the GameObject, so a hidden button collapses in a layout. Hide the button yourself with `PresentationEnabled`, not with `SetActive`. The SDK calls `ApplyState` once per change, never twice with the same state. `PerformButtonAction` and `PerformMessageAction` route the tap and record it; a tap that opens the link popup uses the slot in **Almedia → Settings**. `Almedia.ButtonState` and [`OnButtonStateChanged`](./api-reference.md#static-event-actionalmediabuttonstate-onbuttonstatechanged) remain for code outside a controller, with [`Almedia.PerformButtonAction()`](./api-reference.md#static-void-performbuttonaction) for the tap.
 
 For full control, ignore the prefabs and drive it yourself - see [Trigger linking programmatically](#trigger-linking-programmatically) and [Reward hub](#reward-hub).
 
@@ -424,9 +519,9 @@ Almedia.ShowLink(new AlmediaLinkSource("shop"));
 Almedia.ShowLink(new AlmediaLinkSource("level_end", payload: new LevelEnd(level)));
 ```
 
-`source.Kind` tells a `LinkButton` tap from a `ShowLink` call, whatever the name. See [`AlmediaLinkSource`](./api-reference.md#almedialinksource).
+`source.Kind` tells a `ShowLink` call from a Link button tap and from a tapped notification or message, whatever the name. See [`AlmediaLinkSource`](./api-reference.md#almedialinksource).
 
-`ShowLink()` does nothing unless the status is `Eligible`, and nothing while a link popup is already open. Show your button only while the player can link:
+`ShowLink()` does nothing unless `CanShowLink` is true, and nothing while a link popup is already open. Show your button only while the player can link:
 
 ```csharp
 private void Awake()
@@ -438,14 +533,14 @@ private void Awake()
 private void OnDestroy() => Almedia.OnStatusChanged -= OnStatus;
 
 private void OnStatus(AlmediaStatus status) =>
-    myLinkButton.gameObject.SetActive(status is AlmediaStatus.Eligible);
+    myLinkButton.gameObject.SetActive(status.CanShowLink);
 ```
 
-The popup comes from **Almedia → Settings → Default UI Prefabs → Link Popup**. The settings asset the SDK creates on first import has the bundled popup there. An existing settings asset keeps the slot empty after the upgrade. Until you assign a popup there, `ShowLink()` shows the popup assigned to the deprecated `LinkPopupOverride`, or else starts linking directly and logs a warning through `OnLog` once. A popup assigned in the slot ships in every build. Clear the slot if you never call `ShowLink()`.
+The popup comes from **Almedia → Settings → Default UI Prefabs → Link Popup**. The settings asset the SDK creates on first import has the bundled popup there. A settings asset created before 1.3.0 keeps the slot empty after the upgrade. Until you assign a popup there, `ShowLink()` shows the popup in the Link Popup Override slot of a settings asset from before 1.2.0. With neither assigned, it shows no popup: linking starts directly, no popup event fires, and the SDK logs a warning through `OnLog` once. A popup assigned in the slot ships in every build. Clear the slot if you never call `ShowLink()`.
 
-#### Your own popup design
+#### Your own popup
 
-To give the popup your own look, create a Prefab Variant of `LinkPopup` (see [Level 2 - Prefab Variants](#level-2---prefab-variants)), assign it to the **Link Popup** slot, and call `ShowLink()`.
+For a different look with the bundled behaviour, create a Prefab Variant of `LinkPopup` (see [Level 2 - Prefab Variants](#level-2---prefab-variants)), assign it to the **Link Popup** slot, and call `ShowLink()`.
 
 For a popup built from scratch, derive from `AlmediaLinkPopupController` on your own hierarchy:
 
@@ -473,7 +568,7 @@ public class MyLinkPopup : AlmediaLinkPopupController
 }
 ```
 
-Assign the prefab to the **Link Popup** slot, or to a `LinkButton`'s **Link Popup** field. The SDK instantiates it once as a root object, keeps it across scenes, and calls `ShowPopup` on every `ShowLink()`. Put a Canvas on the prefab's root object. `StartLinking` records the tap and starts linking; `Dismiss` records the close and hides the popup. Both do nothing while the popup is not open. `Source` says what opened the popup. The popup hides while the linking screen is open, comes back if the player cancels it, and closes when linking completes or the player can no longer link. The events on `AlmediaLinkPopupController` report every popup built on it; see the [API reference](./api-reference.md#almedialinkpopupcontroller). Code in an assembly definition references `AlmediaLink` for the base class and `AlmediaSDK` for `AlmediaLinkSource`.
+Assign the prefab to the **Link Popup** slot, or to a `LinkButton`'s **Link Popup** field. The SDK instantiates it once as a root object, keeps it across scenes, and calls `ShowPopup` on every `ShowLink()`. Put a Canvas on the prefab's root object. `StartLinking` records the tap and starts linking; `Dismiss` records the close and hides the popup. Both do nothing while the popup is not open. `Source` says what opened the popup. The popup hides while the linking screen is open, comes back if the player cancels it, and closes when linking completes or the player can no longer link. The events on `AlmediaLinkPopupController` report every popup built on it; see the [API reference](./api-reference.md#almedialinkpopupcontroller).
 
 ### `OnLinkCompleted`
 
@@ -503,9 +598,9 @@ Linked players have a reward progression screen - a webview showing what they ha
 Almedia.ShowRewardHub();
 ```
 
-Check `CanShowRewardHub` on the `Linked` status before calling, gate your entry point on it, and refresh on `OnStatusChanged` - see [What can actually be shown](#what-can-actually-be-shown). A linked player does not always have the reward hub, and availability can change mid-session.
+Check `CanShowRewardHub` before calling, gate your entry point on it, and refresh on `OnStatusChanged` - see [What can actually be shown](#what-can-actually-be-shown). Availability does not follow the status type, and it can change mid-session.
 
-Calling in any state is still safe. The screen opens only for a linked player for whom the reward hub is currently available; otherwise the call does nothing and the reason is logged through `OnLog`. Before the SDK is ready (the first `OnStatusChanged`), it no-ops with a warning.
+Calling in any state is still safe. The screen opens only while the reward hub is available; otherwise the call does nothing and the reason is logged through `OnLog`. Before the SDK is ready (the first `OnStatusChanged`), it no-ops with a warning.
 
 Only one in-app screen can be open at a time. A call made while another screen is already open is ignored with a log.
 
@@ -544,19 +639,64 @@ An offer is an extra monetization webview surface for a linked player. Open it w
 Almedia.ShowOffer();
 ```
 
+`ShowOffer()` first shows the offer popup: three steps to a reward, and a button that opens the offer screen. The popup comes from **Almedia → Settings → Default UI Prefabs → Offer Popup**. The settings asset the SDK creates on first import has the bundled popup there. An existing settings asset keeps the slot empty after the upgrade, and `ShowOffer()` keeps opening the offer screen directly. Clear the slot when the game shows its own popup before `ShowOffer()`, so the player does not get two popups in a row. A popup assigned in the slot ships in every build.
+
+To open the offer screen without the popup, whatever the slot holds, call:
+
+```csharp
+Almedia.StartOffer();
+```
+
+Step 3 of the popup and its button show the in-game reward of an offer, set in **Almedia → Settings → Game**; see [Game](#game). The popup closes when the offer screen opens, when the player closes it, when another SDK screen or the link popup opens, and when the offer screen is no longer available.
+
+In the Editor, the simulated player can open the offer once linked. After `AlmediaEditorMock.EmitStatus` with an offer allowed, such as `new AlmediaStatus.Linked(true, true)`, `ShowOffer()` shows the popup at once.
+
+### Your own offer popup
+
+For a different look with the bundled behaviour, create a Prefab Variant of `OfferPopup` (see [Level 2 - Prefab Variants](#level-2---prefab-variants)), assign it to the **Offer Popup** slot, and call `ShowOffer()`.
+
+For a popup built from scratch, derive from `AlmediaOfferPopupController` on your own hierarchy:
+
+```csharp
+using AlmediaSDK;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class MyOfferPopup : AlmediaOfferPopupController
+{
+    [SerializeField] private GameObject _panel;
+    [SerializeField] private Button _earnButton;
+    [SerializeField] private Button _closeButton;
+
+    private void Awake()
+    {
+        _earnButton.onClick.AddListener(StartOffer);
+        _closeButton.onClick.AddListener(Dismiss);
+        _panel.SetActive(false);
+    }
+
+    protected override void ShowPopup() => _panel.SetActive(true);
+
+    protected override void HidePopup() => _panel.SetActive(false);
+}
+```
+
+Assign the prefab to the **Offer Popup** slot. The SDK instantiates it once as a root object, keeps it across scenes, and calls `ShowPopup` on every `ShowOffer()`. Put a Canvas on the prefab's root object. `StartOffer` records the tap and opens the offer screen; `Dismiss` records the close and hides the popup. Both do nothing while the popup is not open.
+
+For a popup that does not derive from `AlmediaOfferPopupController`, clear the slot, show your popup yourself, and call `Almedia.StartOffer()` from its button.
+
 ### Availability comes and goes
 
-The offer screen opens only for a linked player who currently has an offer, and that can change between syncs: an offer available at launch may be gone an hour later, and one that was absent may appear. Check `CanShowOffer` on the `Linked` status before calling. Calling in any state is still safe - when there is no offer, the call does nothing and the reason is logged through `OnLog`.
+The offer screen opens only while the player currently has an offer, and that can change between syncs: an offer available at launch may be gone an hour later, and one that was absent may appear. Check `CanShowOffer` before calling. `ShowOffer()` shows the popup only while it is true. Calling in any state is still safe - when there is no offer, the call does nothing and the reason is logged through `OnLog`.
 
 Because availability is transient, **do not cache a "this player has an offer" flag of your own** - it will go stale. Gate your UI on the SDK's live snapshot instead:
 
 ```csharp
-offerButton.SetActive(Almedia.Status is AlmediaStatus.Linked { CanShowOffer: true });
-Almedia.OnStatusChanged += status =>
-    offerButton.SetActive(status is AlmediaStatus.Linked { CanShowOffer: true });
+offerButton.SetActive(Almedia.Status.CanShowOffer);
+Almedia.OnStatusChanged += status => offerButton.SetActive(status.CanShowOffer);
 ```
 
-The event fires whenever the flag changes, also while the player stays linked - see [What can actually be shown](#what-can-actually-be-shown). Availability can still change between rendering the button and the tap; such a tap does nothing and is harmless.
+The event fires whenever the flag changes, also when the status type stays the same - see [What can actually be shown](#what-can-actually-be-shown). Availability can still change between rendering the button and the tap; such a tap does nothing and is harmless.
 
 ### Offer lifecycle
 
@@ -570,13 +710,54 @@ Almedia.OnScreenDismissed += (screen, result) =>
 };
 ```
 
-Only one in-app screen can be open at a time - calling `ShowOffer()` while the reward hub (or the linking flow) is showing is ignored with a log, and no lifecycle event fires for the ignored call.
+Only one in-app screen can be open at a time - calling `StartOffer()`, or tapping the popup's button, while the reward hub (or the linking flow) is showing is ignored with a log, and no lifecycle event fires for the ignored call. `ShowOffer()` shows no popup then.
+
+---
+
+## Boosts
+
+A boost rewards the player on Freecash for something they completed in your game, such as watching a rewarded ad. The backend decides who can get one, and that includes players who have not linked. When the player has finished, open the boost screen with what they completed:
+
+```csharp
+private void OnRewardedAdClosed(string network, double revenue)
+{
+    Almedia.ShowBoost(new AlmediaBoostRequest(network, revenue) { Reward = "50 coins" });
+}
+```
+
+Call it after the ad has closed, not from the ad's reward callback, or the screen opens behind the ad. The page grants the boost and shows the result.
+
+### What to send
+
+| Property   | Required | Meaning |
+|------------|----------|---------|
+| `Network`  | yes | The ad network that served the impression, e.g. `applovin`. |
+| `Revenue`  | yes | Your revenue for the impression, as the ad network reports it. A negative value, such as AppLovin MAX's `-1` for an unknown amount, is sent as given. |
+| `Currency` | no  | The currency of `Revenue`. `USD` when not set. Any code is sent as given. |
+| `Reward`   | no  | What the player got in the game, e.g. `50 coins`. |
+
+When a boost could open, a blank `Network` or `Currency` reports `AlmediaErrorCode.InvalidState` through `OnErrorOccurred` and opens nothing.
+
+### Show the entry point only while a boost is available
+
+Gate your boost placement on `CanShowBoost`, as for the offer:
+
+```csharp
+boostButton.SetActive(Almedia.Status.CanShowBoost);
+Almedia.OnStatusChanged += status => boostButton.SetActive(status.CanShowBoost);
+```
+
+A call while `CanShowBoost` is false, or while another SDK screen is open, does nothing and logs the reason through `OnLog`.
+
+### Boost lifecycle
+
+The boost screen reports `AlmediaScreen.Boost` through `OnScreenPresented` and `OnScreenDismissed`, with the same [`AlmediaInAppScreenResult`](./api-reference.md#almediainappscreenresult) semantics as the other screens. The SDK does not stop a second call for the same ad; whether it grants a second boost is the page's call.
 
 ---
 
 ## Pausing your game
 
-Every SDK screen - the linking webview, the reward hub, and offers - covers the game while it is open. The unified lifecycle pair tells you exactly when to pause and resume, regardless of what opened the screen (an API method or the `LinkButton` prefab):
+Every SDK screen - the linking webview, the reward hub, offers, the boost screen and a notification's page - covers the game while it is open. The unified lifecycle pair tells you exactly when to pause and resume, regardless of what opened the screen (an API method, the `LinkButton` prefab, or a tap on a notification):
 
 ```csharp
 Almedia.OnScreenPresented += _ => PauseGame();
@@ -590,6 +771,7 @@ The contract that makes this safe to wire one-to-one to pause/resume:
 - **Presented fires early.** It fires when the native container commits to presenting, before the page loads - the pause lands before the player sees the screen.
 - **Dismissed fires after the sync.** Native completes its sync-on-close first, so `Almedia.Status` and related state are already up to date in the handler. For webview linking, the dismissal also fires before the outcome link callbacks (`OnLinkCompleted` etc.).
 - **System-browser linking is excluded.** When linking runs in the system browser, the app is backgrounded by the OS rather than covered - use the regular application lifecycle for that case; only the link callbacks fire.
+- **Notification browser actions are excluded.** A notification's `OpenBrowser` action also sends the game to the background and fires neither event.
 
 The `screen` argument ([`AlmediaScreen`](./api-reference.md#almediascreen)) identifies which screen it was, for analytics or per-screen UX.
 
@@ -599,55 +781,68 @@ Both events fire on the Unity main thread, like every other SDK event - see [Thr
 
 ## Reward notifications
 
-Once the player is linked, the SDK polls the Almedia backend for reward notifications.
+The SDK polls the Almedia backend for reward notifications while the backend asks it to.
 
 ### Polling
 
-Polling starts automatically once the player's status reaches `Linked`. The native layer drives the loop; no manual start from host code is required. The loop runs at the interval the backend sets. When the backend sets none, it runs at your configured interval (`AlmediaConfig.NotificationsPollingIntervalSec` at runtime, or `AlmediaLinkSettings.NotificationPollIntervalSeconds` on the asset; default 30s, minimum 5s). It runs on the foreground only. The native plugin pauses polling when the app backgrounds and resumes when it returns to foreground.
+The backend decides which players poll, whatever their Link status; today that is linked players. The native layer drives the loop; no manual start from host code is required. The loop runs at the interval the backend sets. When the backend sets none, it runs at your configured interval (`AlmediaConfig.NotificationsPollingIntervalSec` at runtime, or `AlmediaSettings.NotificationPollIntervalSeconds` on the asset; default 30s, minimum 5s). It runs on the foreground only. The native plugin pauses polling when the app backgrounds and resumes when it returns to foreground.
 
-Host code only interacts with polling for opt-in pause and resume:
-
-`StopNotificationPolling()` halts the loop. Common use: stop while showing a cinematic or full-screen ad, restart after.
-
-`StartNotificationPolling()` resumes the loop after a `StopNotificationPolling()` call.
+`StopNotificationPolling()` halts the loop, and `StartNotificationPolling()` resumes it. Common use: stop while showing a cinematic or full-screen ad, restart after. The choice is stored across launches. `StartNotificationPolling()` cannot start a loop the backend has not asked for.
 
 `FetchNotifications()` performs a one-shot fetch outside the loop. Useful from a "Refresh" button or after a known reward-granting event. The backend can hold the request for up to a minute until a message arrives, so the result can take that long.
 
 > `OnNotificationsReceived` fires only when at least one notification comes back. An empty result (the player has none) fires nothing, so "fetched and got zero" is indistinguishable from "the fetch has not returned yet" without your own state tracking. In particular, a "clear the badge on refresh" pattern will not fire on an empty result - clear host-side state when you *issue* the fetch, not from the callback.
 
-#### Composition rules
+#### Manual fetch and the loop
 
-The three methods compose as follows. The native plugins enforce these rules; no guards are needed on the host side.
-
-| Call                                          | If polling is running              | If polling is stopped         |
-|-----------------------------------------------|------------------------------------|-------------------------------|
-| `StartNotificationPolling()`                  | No-op. The schedule is unchanged - the loop is not double-scheduled, the interval is not shortened, no immediate poll is triggered. | Starts the loop. The first tick fires after one interval. |
-| `StopNotificationPolling()`                   | Stops the loop. Any in-flight request is allowed to complete; its result (if any) still arrives on `OnNotificationsReceived`. | No-op. |
-| `FetchNotifications()`                        | Fires the request immediately **and** resets the polling clock so the next scheduled tick happens at `now + interval`, not at the originally planned time. This prevents a near-duplicate poll moments after a host-driven refresh. | Fires the request immediately. Does not start the loop. |
-
-Practical consequence: calling `FetchNotifications()` on a user action (e.g. opening a notifications drawer) is safe and free of duplicates. The host doesn't need to `Stop`, `Fetch`, `Start` defensively.
+`FetchNotifications()` fires the request immediately. With the loop running, it also resets the polling clock so the next tick happens at `now + interval`, which prevents a near-duplicate poll moments after a host-driven refresh. With the loop stopped, it does not start it. Calling it on a user action (e.g. opening a notifications drawer) is safe and free of duplicates.
 
 ### Default UI
 
-When `AlmediaLinkSettings.EnableDefaultNotificationUI` is on (the default), the SDK creates a screen-space-overlay Canvas at the top of the sorting order and renders incoming notifications using two prefabs:
+When `AlmediaSettings.EnableDefaultNotificationUI` is on (the default), the SDK creates a screen-space-overlay Canvas at the top of the sorting order and renders incoming notifications using two prefabs:
 
 - **NotificationCard** - a single card that slides up from the bottom and auto-dismisses after about 4 seconds. The dismiss delay is a serialized field on the prefab (`_dismissDelay`), so you can adjust the timing directly in the Inspector - the same way as Bottom Padding, and without needing a Prefab Variant. When more than one notification arrives in the same batch, the card shows the latest and displays a stacked indicator.
 - **ActivityOverlay** - tapping the stacked indicator opens a full list of the most recent notifications (up to 3).
 
+A notification can have an action. Tapping the card or a row in the list performs it:
+
+- `OpenWebview` opens the page in the SDK's in-app screen. [`OnScreenPresented`](#pausing-your-game) and `OnScreenDismissed` fire with `AlmediaScreen.Notification`, as for the other SDK screens. The page can also be sent inline as a `data:text/html` URL of up to 262,144 characters.
+- `OpenBrowser` opens the URL in the system browser or in the app that handles it, and the game goes to the background. A `mailto:` or `sms:` URL opens a composer.
+- `ShowRewardHub` and `ShowOffer` open the same screens as `Almedia.ShowRewardHub()` and `Almedia.StartOffer()`, with the same guards and lifecycle events. The offer popup does not show.
+- `ShowLink` presents the link popup as `Almedia.ShowLink()` does: native checks that the player can link and counts the tap, then the SDK shows the popup assigned in **Almedia → Settings**, or starts linking when none is assigned. The link reports the `Notification` placement.
+
+The card closes when its action starts. While the SDK is not ready, a tap does nothing and the card stays. The list stays open. A notification without an action does nothing on tap, and a tap on a stacked card only opens the list.
+
 The row icon is the sprite authored on the bundled `NotificationRow` prefab. Change it with a Prefab Variant - see [Customize the UI](#customize-the-ui).
 
-### Custom UI
+### Your own notification UI
 
-Disable the default UI in **Almedia → Settings → SDK Configuration → Enable Default Notification UI**, then handle notifications directly:
+Derive from `AlmediaNotificationsController`, build a prefab with your visuals, and assign it to **Almedia → Settings → Default UI Prefabs → Notification Card** with **Enable Default Notification UI** on. The SDK instantiates the prefab when the first batch arrives and keeps it across scenes. A prefab with no Canvas on its root object is placed in the SDK's screen-space overlay canvas.
 
 ```csharp
-Almedia.OnNotificationsReceived += notifications => {
-    foreach (var n in notifications)
-        MyToastSystem.Show(n.Title, n.Message);
-};
+using System.Collections.Generic;
+using AlmediaSDK;
+
+public class MyNotifications : AlmediaNotificationsController
+{
+    protected override void ShowNotifications(IReadOnlyList<AlmediaNotification> notifications)
+    {
+        foreach (var n in notifications)
+        {
+            var toast = MyToastSystem.Show(n.Title, n.Message);
+            TrackNotificationShown(n);
+            if (n.Action != null)
+                toast.OnTap = () => PerformNotificationAction(n);
+        }
+    }
+}
 ```
 
-`AlmediaNotification` is a plain data class with `Id`, `Title`, `Message`, `Timestamp` (raw ISO 8601 string from the backend), `ReceivedAt` (parsed UTC `DateTimeOffset?`, ready for "5 minutes ago" math), `Display` (the presentation hint, `"popup"` or `"tray"`), and `IconUrl` (absolute icon URL, or `null` when the backend sent none).
+`ShowNotifications` receives every batch, oldest first. Show, queue or drop them as the game sees fit: a controller that shows one at a time, or only in the lobby, keeps its own queue and calls `TrackNotificationShown` when a notification becomes visible. `TrackNotificationsShown` reports several at once. `PerformNotificationAction` performs the action, if any, and records the tap; it returns `true` when the action started. An in-app page fires the [screen lifecycle pair](#pausing-your-game). The controller receives a notification once: the SDK remembers the last 128 ids it delivered to that instance and drops a replay of any of them.
+
+`OnNotificationsReceived` still fires for every batch, for badges and logging. [`Almedia.PerformAction`](./api-reference.md#static-void-performactionalmedianotification-notification) stays for code outside a controller.
+
+`AlmediaNotification` is a plain data class with `Id`, `Title`, `Message`, `Timestamp` (raw ISO 8601 string from the backend), `ReceivedAt` (parsed UTC `DateTimeOffset?`, ready for "5 minutes ago" math), `Display` (the presentation hint, `"popup"` or `"tray"`), `IconUrl` (absolute icon URL, or `null` when the backend sent none), and `Action` (the action to perform on tap, or `null`). `Action` is one of `OpenWebview`, `OpenBrowser`, `ShowRewardHub`, `ShowOffer` or `ShowLink`; switch on it with pattern matching when the UI should say where a tap leads. See [`AlmediaNotificationAction`](./api-reference.md#almedianotificationaction).
 
 For relative-time labels in your own UI, use `ReceivedAt` directly:
 
@@ -751,6 +946,17 @@ void Render(AlmediaProgress progress)
         list.AddPending(task.Title, task.Progress, task.Reward);   // Progress is null for a yes-or-no task
     foreach (var done in progress.Completed)                        // newest first
         list.AddCompleted(done.Task.Title, done.CompletedAt, done.ActualReward);
+}
+```
+
+`Value` and `Target` are whole numbers in the task's own unit, such as levels, days, or percent of 100 for ad revenue. Draw the ratio as a bar or a percentage, not the numbers. Skip the bar when `Progress` is `null` or `Target` is not positive, and cap it at full:
+
+```csharp
+void DrawProgress(AlmediaTaskProgress progress, Image bar)
+{
+    bool show = progress != null && progress.Target > 0;
+    bar.gameObject.SetActive(show);
+    if (show) bar.fillAmount = Mathf.Clamp01((float)progress.Value / progress.Target);
 }
 ```
 
@@ -868,10 +1074,36 @@ The SDK collects:
 | Identifiers | Device ID | Yes | Yes | App Functionality, Third-Party Advertising |
 | Identifiers | User ID | Yes | No | App Functionality |
 | Usage Data | Product Interaction | Yes | No | Analytics |
+| Usage Data | Advertising Data | Yes | No | Analytics |
+| Purchases | Purchase History | Yes | No | Analytics, App Functionality |
+| Diagnostics | Other Diagnostic Data | Yes | No | App Functionality |
 
-**Device ID** covers IDFV (always) and IDFA (when the player grants ATT). **User ID** applies only if you pass an `AccountId` in config - skip it if you don't. **Product Interaction** covers SDK analytics events (session, linking, notifications).
+**Device ID** covers IDFV (always) and IDFA (when the player grants ATT). **User ID** covers the `AccountId` you pass in config and the App Store account's app transaction ID, which the SDK reads on App Store and TestFlight installs to prevent fraud. **Product Interaction** covers SDK analytics events (session, linking, notifications). **Advertising Data** covers the ad impressions you report with `Almedia.Track`, and **Purchase History** the purchases and refunds - skip each one if you don't send them. **Other Diagnostic Data** covers the device checks the SDK sends to prevent fraud, such as simulator, jailbreak and debugger checks.
 
 If your app already declares any of these for its own reasons, don't duplicate - just make sure the existing entry includes the purposes and attributes above.
+
+---
+
+## Android - Google Play Data safety
+
+Google Play counts data an SDK sends off the device as collected by your app. Reflect the SDK's collection in your **Play Console → App content → Data safety** form, otherwise the form will not match what your app does.
+
+The SDK collects:
+
+| Category | Data type | Purposes |
+|---|---|---|
+| Device or other IDs | Device or other IDs | App functionality, Advertising or marketing |
+| Personal info | User IDs | App functionality |
+| App activity | App interactions | Analytics |
+| App activity | Other actions | Analytics |
+| Financial info | Purchase history | Analytics, App functionality |
+| App info and performance | Diagnostics | Fraud prevention, security, and compliance |
+
+**Device or other IDs** covers the advertising ID (when the player has not opted out), the app set ID, and the Adjust, AppsFlyer and Tapjoy IDs when those SDKs are present. **User IDs** applies only if you pass an `AccountId` in config - skip it if you don't. **App interactions** covers SDK analytics events (session, linking, notifications). **Other actions** covers the ad impressions you report with `Almedia.Track`, and **Purchase history** the purchases and refunds - skip each one if you don't send them. **Diagnostics** covers the device checks the SDK sends to prevent fraud, such as emulator, root and debugger checks.
+
+All of it is sent over HTTPS, so answer yes to encryption in transit. The SDK collects this data whenever it runs, so mark each type as required.
+
+If your app already declares any of these for its own reasons, don't duplicate - just make sure the existing entry includes the purposes above.
 
 ---
 
@@ -993,7 +1225,7 @@ Static state and event subscribers are cleared on domain reload (`RuntimeInitial
 
 ### Driving non-happy paths
 
-EditorMock auto-simulate covers the happy path only: `Eligible` after `Initialize`, then `Linked` + `OnLinkCompleted` and a first progress snapshot after linking starts, then three mock notifications and a new snapshot when `FetchNotifications` is called. To exercise the rest of the surface - `NotAvailable` / `Blocked` / `Disabled` statuses, every `AlmediaErrorCode`, empty or oversized notification batches, native log forwarding - reach for `AlmediaEditorMock`. It lets host editor code and play-mode tests drive the SDK into any state in one line, so UI branches keyed off those signals become Editor-testable without a device build.
+EditorMock auto-simulate covers the happy path only: `Eligible` after `Initialize`, then `Linked` + `OnLinkCompleted` and a first progress snapshot after linking starts, then three mock notifications and a new snapshot when `FetchNotifications` is called. Two of the mock notifications have an action. `PerformAction` on the `OpenWebview` one fires the `AlmediaScreen.Notification` lifecycle pair in every status but `Disabled`, and the `OpenBrowser` one opens nothing in the editor. A `ShowRewardHub` or `ShowOffer` action fires the pair of that screen when the status's `CanShowRewardHub` or `CanShowOffer` allows it, and a `ShowLink` action presents the link popup while the player is eligible, through the same native request a device makes. As on a device, `PerformAction` does nothing when the status does not allow the action or with notifications disabled. To exercise the rest of the surface - `NotAvailable` / `Blocked` / `Disabled` statuses, every `AlmediaErrorCode`, empty or oversized notification batches, native log forwarding - reach for `AlmediaEditorMock`. It lets host editor code and play-mode tests drive the SDK into any state in one line, so UI branches keyed off those signals become Editor-testable without a device build.
 
 The public surface lives in `AlmediaSDK.Editor.Testing` and consists of these static methods:
 
@@ -1001,6 +1233,7 @@ The public surface lives in `AlmediaSDK.Editor.Testing` and consists of these st
 - `EmitError(AlmediaErrorCode, string)` - delivers an error; `OnErrorOccurred` fires with the matching code and message.
 - `EmitLinkCompleted()` - fires `OnLinkCompleted` with the current UTC timestamp.
 - `EmitNotifications(params AlmediaNotification[])` - fires `OnNotificationsReceived`. Pass no arguments for an empty batch; pass many to test scrolling / paging.
+- `WithAction(AlmediaNotification, AlmediaNotificationAction)` - returns a copy of a notification with an action, such as `new AlmediaNotificationAction.ShowRewardHub()`, to pass to `EmitNotifications`. It does not switch the mock to manual mode.
 - `EmitInGameRewardGrant(string id, params AlmediaInGameReward[])` - fires `OnInGameRewardGrantRequested`. The id is optional (an overload generates one); pass the same id twice to reproduce an at-least-once redelivery. A call with no rewards is dropped by the SDK as malformed.
 - `EmitProgress(AlmediaProgress)` - applies a snapshot. `Progress` holds it and `OnProgressUpdated` fires. `null` models the native SDK clearing the snapshot. A null `Username` models a snapshot that clears the previous username.
 - `EmitTaskCompleted(string id, AlmediaCompletedTask)` / `EmitBalanceChanged(string id, AlmediaRewardPoints balance, AlmediaRewardPoints change)` - fire the two progress events. The id is optional. Pass the same id twice to reproduce a replay.
@@ -1009,11 +1242,11 @@ The public surface lives in `AlmediaSDK.Editor.Testing` and consists of these st
 - `EmitNativeLog(AlmediaLogLevel, string)` - delivers a forwarded log line through the same path the iOS/Android plugins use.
 - `CancelPending()` - stops any pending auto-simulate coroutine started before manual mode flipped.
 
-**Manual mode.** The mock has two modes: auto-simulate (default; canned coroutines drive the happy path) and manual (every `Initialize`, linking start and `FetchNotifications` becomes a no-op so the test owns the scenario). The first call to *any* `AlmediaEditorMock` method flips manual mode for the rest of the play session and cancels any in-flight canned coroutine, so an `EmitStatus(new AlmediaStatus.Blocked())` issued right after `Almedia.Initialize` cannot be clobbered by the delayed `Eligible`. Manual mode resets on domain reload (entering Play mode, recompiling) - there is no public toggle to leave it manually.
+**Manual mode.** The mock has two modes: auto-simulate (default; canned coroutines drive the happy path) and manual (every `Initialize`, linking start and `FetchNotifications` becomes a no-op so the test owns the scenario). The first call to *any* `AlmediaEditorMock` method except `WithAction` flips manual mode for the rest of the play session and cancels any in-flight canned coroutine, so an `EmitStatus(new AlmediaStatus.Blocked())` issued right after `Almedia.Initialize` cannot be clobbered by the delayed `Eligible`. Manual mode resets on domain reload (entering Play mode, recompiling) - there is no public toggle to leave it manually.
 
 **Pre-init contract.** Calling any `Emit*` method before `Almedia.Initialize(...)` throws `InvalidOperationException`. The throw is deliberate: it surfaces test ordering bugs at test-author time instead of swallowing them as a silent no-op.
 
-**Stripping.** `AlmediaEditorMock` lives in the `AlmediaLink.Editor` assembly definition with `includePlatforms:["Editor"]`. It is not compiled for iOS or Android player targets at the assembly level - host code that references it must be wrapped in `#if UNITY_EDITOR`, and the references will fail to compile on a player target rather than crash at runtime.
+**Stripping.** `AlmediaEditorMock` lives in the `AlmediaSDK.Editor` assembly definition with `includePlatforms:["Editor"]`. It is not compiled for iOS or Android player targets at the assembly level - host code that references it must be wrapped in `#if UNITY_EDITOR`, and the references will fail to compile on a player target rather than crash at runtime.
 
 A minimal play-mode test that verifies UI hides on `Blocked`:
 
@@ -1062,7 +1295,7 @@ Point development builds at Almedia's testing backend, so test sessions and even
 **The Almedia menu does not appear after install.**
 Wait for the package import to finish. If the menu is still missing, check the Console for compile errors from the SDK assembly; the most common cause is a host project on Unity 2021 or older. Upgrade to Unity 2022.3 LTS.
 
-**The Console shows `Assembly with name 'AlmediaLink' already exists` and `GUID … conflicts with` errors.**
+**The Console shows `GUID … conflicts with` errors.**
 Both `com.almedia.link` and `com.almedia.sdk` are in `Packages/manifest.json`. Remove the `com.almedia.link` line. See [Upgrade the package](./migration-guide.md#upgrade-the-package).
 
 **`AlmediaSettings.asset` is missing.**
@@ -1077,13 +1310,13 @@ The SDK's post-build hook adds a default value on every iOS build (unless the ho
 **Status never leaves `NotInitialized`.**
 Confirm `OnErrorOccurred` is not firing first with `InvalidConfiguration`. If both are silent, subscribe to `OnLog` and look for `Initializing SDK` / `Status changed: …` lines. When the log shows `Status changed: NotInitialized` but nothing else, the native HTTP request has not returned. The most common causes are an offline device or an integration key from a different environment.
 
-**The status never leaves `NotInitialized`, and `OnLog` reports that a GameObject named `[Almedia SDK] Bridge` already exists.**
-Another GameObject in your project carries the name the SDK reserves for its callback receiver. Native code delivers every callback to that name, and Unity may hand it to your object instead of the SDK's, so `OnStatusChanged` never arrives and nothing appears. The log line names the object and its scene. Rename your object; the SDK's own object is created for you and needs no setup.
-
 **Notifications never arrive after the player links.**
-Confirm the player's status is `Linked`. Polling only runs for linked accounts. In the Editor, the mock bridge emits sample notifications on a timer; on device, a real linked Freecash account with issued rewards is required.
+Confirm the player's status is `Linked`. The backend decides who polls, and today that is linked accounts. In the Editor, the mock bridge emits sample notifications on a timer; on device, a real linked Freecash account with issued rewards is required.
 
 **The notification card appears too low or overlaps the bottom HUD.**
 The `NotificationCard` prefab has a Bottom Padding field in the Inspector that controls how far above the bottom edge the card rests. To shift it permanently, create a Prefab Variant (see [Customize the UI - Level 2](#level-2---prefab-variants)) and adjust the value or the RectTransform anchors.
+
+**The popups show no text after you upgraded the project to Unity 6.**
+The popups draw their text with `TMP_SDF.shader` from the TMP Essential Resources under `Assets/TextMesh Pro`. The version imported on Unity 2022.3 draws no text on Unity 6. When the editor loads and before every build, the SDK replaces that one file with the version your TextMesh Pro ships, if you never edited it, and logs `[Almedia] Updated Assets/TextMesh Pro/Shaders/TMP_SDF.shader`. Commit the change. Nothing else under `Assets/TextMesh Pro` is touched. If you edited the shader, the SDK leaves it and logs a warning instead: re-import it with **Window → TextMeshPro → Import TMP Essential Resources** and apply your changes again.
 
 For anything not covered here, see the [API reference](./api-reference.md) or contact your Almedia integration manager.

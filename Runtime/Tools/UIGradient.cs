@@ -1,13 +1,13 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace AlmediaLink.Tools
+namespace AlmediaSDK.Tools
 {
     [AddComponentMenu("UI/Gradient")]
     [RequireComponent(typeof(Graphic))]
     public class UIGradient : BaseMeshEffect
     {
-        public enum Direction { Horizontal, Vertical, DiagonalLTR, DiagonalRTL }
+        private enum Direction { Horizontal, Vertical, DiagonalLTR, DiagonalRTL }
 
         [SerializeField, Tooltip("Gradient direction across the UI element.")] Direction _direction = Direction.Horizontal;
         [SerializeField] Color _colorStart = new Color(0.482f, 0.282f, 0.765f);

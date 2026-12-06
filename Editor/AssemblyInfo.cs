@@ -1,3 +1,3 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("AlmediaLink.Tests.Editor")]
+[assembly: InternalsVisibleTo("AlmediaSDK.Tests.Editor")]

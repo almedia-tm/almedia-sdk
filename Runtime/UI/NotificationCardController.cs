@@ -1,16 +1,16 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using AlmediaLink.Models;
-using TrackNotificationsShowRequest = AlmediaSDK.TrackNotificationsShowRequest;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace AlmediaLink.UI
+namespace AlmediaSDK.UI
 {
     [DisallowMultipleComponent]
-    public class NotificationCardController : MonoBehaviour
+    public class NotificationCardController : AlmediaNotificationsController
     {
+        private const int MaxDisplayedNotifications = 3;
+
         [Header("References")]
         [SerializeField] private NotificationRowView _rowView;
         [SerializeField] private GameObject _stackedIndicator;
@@ -27,7 +27,7 @@ namespace AlmediaLink.UI
         [Tooltip("Extra padding below the card for stacked indicator")]
         [SerializeField] private float _bottomPadding = 30f;
 
-        internal static event Action OnStackedCardTapped;
+        internal static event Action<List<AlmediaNotification>> OnStackedCardTapped;
 
         private RectTransform _rectTransform;
         private float _restingY;
@@ -42,11 +42,10 @@ namespace AlmediaLink.UI
         private int _lastScreenHeight;
 
         /// <summary>
-        /// When false, this controller belongs to a host-supplied override Prefab Variant,
-        /// so the SDK must not overlay settings onto it. Set by AlmediaLinkUIManager before
-        /// the UI activates; true for the SDK's built-in prefabs.
+        /// When false, the SDK does not apply the text and colors from Almedia > Settings to this
+        /// instance. True for the SDK's built-in prefabs.
         /// </summary>
-        [Tooltip("Apply text and color values from AlmediaLinkSettings to this instance. Untick on a Prefab Variant you have fully authored yourself.")]
+        [Tooltip("Apply text and color values from Almedia > Settings to this instance. Untick on a Prefab Variant you have fully authored yourself.")]
         [SerializeField] internal bool ApplyHostSettings = true;
 
         private void Awake()
@@ -97,21 +96,31 @@ namespace AlmediaLink.UI
             OnStackedCardTapped = null;
         }
 
-        /// <summary>
-        /// Called by AlmediaLinkUIManager when notifications arrive and enableDefaultNotificationUI is true.
-        /// </summary>
+        [Obsolete("The SDK shows notifications itself. For your own notification UI, derive from AlmediaNotificationsController.", true)]
         public void ShowNotifications(List<AlmediaNotification> notifications)
         {
-            if (notifications == null || notifications.Count == 0) return;
+            AlmediaLog.Warning("NotificationCardController.ShowNotifications is no longer supported. The SDK shows notifications itself.");
+        }
+
+        protected override void ShowNotifications(IReadOnlyList<AlmediaNotification> notifications)
+        {
+            var drawable = new List<AlmediaNotification>(notifications.Count);
+            foreach (var notification in notifications)
+            {
+                if (_rowView == null || _rowView.CanShow(notification)) drawable.Add(notification);
+                else AlmediaLog.Warning($"Dropping notification '{notification.Id}': no font of the card can draw its text");
+            }
+            if (drawable.Count == 0) return;
 
             _notifications.Clear();
-            _notifications.AddRange(notifications);
+            int first = Math.Max(0, drawable.Count - MaxDisplayedNotifications);
+            for (int i = first; i < drawable.Count; i++)
+                _notifications.Add(drawable[i]);
 
-            var latest = notifications[notifications.Count - 1];
-            UpdateCardContent(latest);
+            UpdateCardContent(_notifications[_notifications.Count - 1]);
             UpdateStackedState();
 
-            FireNotificationsShow(notifications);
+            TrackNotificationsShown(_notifications);
 
             if (_isVisible)
             {
@@ -123,18 +132,9 @@ namespace AlmediaLink.UI
             }
         }
 
-        private static void FireNotificationsShow(List<AlmediaNotification> notifications)
-        {
-            var ids = new string[notifications.Count];
-            for (int i = 0; i < notifications.Count; i++)
-                ids[i] = notifications[i].Id;
-            var json = JsonUtility.ToJson(new TrackNotificationsShowRequest { notificationIds = ids });
-            AlmediaLinkSDK.TrackNotificationsShow(json);
-        }
-
         private void ApplySettings()
         {
-            var settings = AlmediaLinkSettings.Load();
+            var settings = AlmediaSettings.Load();
             if (settings == null) return;
 
             if (!Application.isPlaying || !ApplyHostSettings) return;
@@ -160,12 +160,15 @@ namespace AlmediaLink.UI
         {
             if (_notifications.Count == 0) return;
             var latest = _notifications[_notifications.Count - 1];
-            AlmediaLinkSDK.TrackNotificationClick(latest.Id);
             if (_notifications.Count > 1)
             {
-                OnStackedCardTapped?.Invoke();
+                if (latest.Action == null) PerformNotificationAction(latest);
+                OnStackedCardTapped?.Invoke(new List<AlmediaNotification>(_notifications));
                 DismissInstantly();
+                return;
             }
+
+            if (PerformNotificationAction(latest)) DismissInstantly();
         }
 
         private void DismissInstantly()
@@ -295,15 +298,8 @@ namespace AlmediaLink.UI
 
         private void CalculateSafeAreaOffset()
         {
-            var safeArea = Screen.safeArea;
-            float topInsetPixels = Mathf.Max(0f, Screen.height - (safeArea.y + safeArea.height));
-            var canvas = GetComponentInParent<Canvas>();
-            if (canvas != null)
-                _safeAreaTopOffset = topInsetPixels / canvas.scaleFactor;
-            else
-                _safeAreaTopOffset = topInsetPixels;
-
-            _lastSafeArea = safeArea;
+            _safeAreaTopOffset = SafeAreaInsets.Top(this);
+            _lastSafeArea = Screen.safeArea;
             _lastScreenWidth = Screen.width;
             _lastScreenHeight = Screen.height;
         }

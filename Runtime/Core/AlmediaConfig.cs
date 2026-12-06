@@ -1,12 +1,10 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace AlmediaSDK
 {
     /// <summary>
-    /// Defaults taken from the host project's settings asset. The settings layer supplies them
-    /// through <see cref="AlmediaConfig.DefaultsProvider"/>.
+    /// Defaults taken from the host project's settings asset.
     /// </summary>
     internal struct AlmediaConfigDefaults
     {
@@ -109,19 +107,7 @@ namespace AlmediaSDK
 
         internal const int DefaultPollInterval = 30;
 
-        /// <summary>
-        /// Supplies the settings-asset defaults to <see cref="Resolve()"/>. Set by the settings
-        /// layer at load; survives <see cref="Almedia.ResetOnDomainReload"/>. Null until the
-        /// AlmediaLink assembly sets it at SubsystemRegistration or in <c>AlmediaLinkSDK.Initialize</c>;
-        /// while null, <see cref="Resolve()"/> ignores the settings asset.
-        /// </summary>
-        internal static Func<AlmediaConfigDefaults> DefaultsProvider;
-
-        internal ResolvedAlmediaConfig Resolve()
-        {
-            var defaults = DefaultsProvider != null ? DefaultsProvider() : default;
-            return Resolve(defaults);
-        }
+        internal ResolvedAlmediaConfig Resolve() => Resolve(AlmediaSettings.ToDefaults(AlmediaSettings.Load()));
 
         internal ResolvedAlmediaConfig Resolve(AlmediaConfigDefaults defaults)
         {

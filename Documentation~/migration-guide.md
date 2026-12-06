@@ -1,29 +1,30 @@
 # Almedia SDK - Migration Guide
 
-This guide upgrades a game from a release before 1.3.0. Every upgrade replaces the package. Moving code from the `AlmediaLink` API to `Almedia`, the SDK's entry point in the `AlmediaSDK` namespace, is optional.
+This guide upgrades a game from a 1.x release, or from a release before 1.3.0 that shipped as `com.almedia.link`. Code that uses it does not compile until it moves to `Almedia`, the SDK's entry point in the `AlmediaSDK` namespace.
 
-The [API reference](./api-reference.md) documents `AlmediaSDK`. The [AlmediaLink API reference](./almedialink-api-reference.md) documents `AlmediaLink`.
+The [API reference](./api-reference.md) documents `AlmediaSDK`.
 
 ---
 
 ## Contents
 
 1. [Upgrade the package](#upgrade-the-package)
-2. [Compatibility](#compatibility)
+2. [What no longer compiles](#what-no-longer-compiles)
 3. [Migrate the code](#migrate-the-code)
 4. [API mapping](#api-mapping)
 5. [Status](#status)
 6. [Value sets](#value-sets)
 7. [Screen results](#screen-results)
 8. [Starting linking](#starting-linking)
-9. [Editor mock](#editor-mock)
-10. [Event differences](#event-differences)
+9. [Opening the link popup](#opening-the-link-popup)
+10. [Editor mock](#editor-mock)
+11. [Event differences](#event-differences)
 
 ---
 
 ## Upgrade the package
 
-Releases before 1.3.0 ship as `com.almedia.link`. From 1.3.0 the package is `com.almedia.sdk`, published from a new repository.
+Releases before 1.3.0 ship as `com.almedia.link`. From 1.3.0 the package is `com.almedia.sdk`, published from a new repository. A game already on `com.almedia.sdk` skips to [What no longer compiles](#what-no-longer-compiles).
 
 1. In `Packages/manifest.json`, replace the `com.almedia.link` line with:
 
@@ -31,23 +32,29 @@ Releases before 1.3.0 ship as `com.almedia.link`. From 1.3.0 the package is `com
    "com.almedia.sdk": "https://github.com/almedia-tm/almedia-sdk.git"
    ```
 
-   Append `#vX.Y.Z` to the URL to pin a release. Never install both packages. If both lines end up in the manifest, the project stops compiling: the Console shows `Assembly with name 'AlmediaLink' already exists` and many `GUID … conflicts with` errors, one for each asset the two packages share. Remove the `com.almedia.link` line and the project compiles again, with nothing else to fix.
+   Append `#vX.Y.Z` to the URL to pin a release. Never install both packages. If both lines end up in the manifest, the project stops compiling: the Console shows `GUID … conflicts with` errors, one for each asset the two packages share. Remove the `com.almedia.link` line and the project compiles again.
 2. Open the project in the editor. On the first load, the settings asset moves from `Assets/AlmediaLink/Resources/AlmediaLinkSettings.asset` to `Assets/Almedia/Resources/AlmediaSettings.asset`, and the empty `Assets/AlmediaLink` folder is removed. The Console logs the move. If the move fails, the Console shows a warning, the SDK keeps using the old asset, and the next editor load tries again.
 3. Commit the manifest change and the moved asset together.
 
-Every asset keeps its GUID, so scenes, Prefab Variants and settings references resolve as before. If your own code loads the settings asset with `Resources.Load("AlmediaLinkSettings")`, change that call to `AlmediaLinkSettings.Load()`. No other code change is needed.
+Every asset keeps its GUID, so scenes, Prefab Variants and settings references resolve as before. If your own code loads the settings asset with `Resources.Load("AlmediaLinkSettings")`, change that call to `AlmediaSettings.Load()`.
 
 ---
 
-## Compatibility
+## What no longer compiles
 
-Code written against `AlmediaLink` keeps compiling and behaving as in 1.2.1. SDK changes listed in the [changelog](../CHANGELOG.md) apply to both APIs. New features arrive on `Almedia`.
+- The `AlmediaLink`, `AlmediaLink.Models`, `AlmediaLink.UI`, `AlmediaLink.Tools` and `AlmediaLink.Editor` namespaces. The UI components now live in `AlmediaSDK.UI` and `AlmediaSDK.Tools`, the editor tooling in `AlmediaSDK.Editor`.
+- `AlmediaLinkSDK`, `AlmediaLinkConfig` and `AlmediaLinkEditorMock`. The [API mapping](#api-mapping) names their replacements.
+- `AlmediaLinkSettings`. It is now `AlmediaSettings`, in the `AlmediaSDK` namespace, with the same `Load()` and `InvalidateCache()`. Its `LinkPopupOverride`, `NotificationCardOverride`, `ActivityOverlayOverride` and `Att…` members, obsolete since 1.2.0, are gone. A popup assigned in the Link Popup Override slot of a settings asset from before 1.2.0 is still shown.
+- `ATTPrePromptController`, a stub since 1.2.0. A Prefab Variant that still carries it loads with a missing script and works otherwise.
+- Assembly definitions that reference `AlmediaLink` or `AlmediaLink.Editor`. Reference `AlmediaSDK` and `AlmediaSDK.Editor` instead.
+- The link popup members of the settings asset: `PopupTitle`, `Benefit1Title`, `Benefit1Description`, `Benefit2Title`, `Benefit2Description`, `CtaButtonText`, `PopupBackgroundColor`, `CtaButtonColor` and `CtaButtonTextColor`. The link popup has a new design with fixed text and colors. The game and the in-game currency it shows are set in **Almedia → Settings → Game**.
+- `PopupAnimator`. The link popup animates itself.
+- `LinkPopupController.Show()` and `Show(AlmediaLinkSource)`. `Almedia.ShowLink()` and `Almedia.ShowLink(source)` open the popup. See [Opening the link popup](#opening-the-link-popup).
 
-Both APIs drive the same SDK. One `Initialize` call, through either API, serves both. A project can move one file at a time.
+The settings asset, the prefabs and your Prefab Variants keep working without changes. The link popup is the exception:
 
-The settings asset, `AlmediaLinkSettings`, the prefabs and the UI components serve both APIs. They need no change.
-
-A game that declares `Linking` in its disabled features gets the reason `Disabled` on both APIs. On `AlmediaLink` it is the new `AlmediaNotAvailableReason.Disabled`.
+- A Prefab Variant of the previous `LinkPopup` shows the new design and loses its changes to the old objects. Redo the variant on the new prefab, in both its `Portrait` and `Landscape` layouts.
+- A copy of the previous `LinkPopup` cannot open, and linking starts directly. Replace it with the new prefab or a variant.
 
 ---
 
@@ -55,13 +62,11 @@ A game that declares `Linking` in its disabled features gets the reason `Disable
 
 Move one file at a time, and each file in one step:
 
-1. Replace `using AlmediaLink;` and `using AlmediaLink.Models;` with `using AlmediaSDK;`. In editor tests, replace `using AlmediaLink.Editor.Testing;` with `using AlmediaSDK.Editor.Testing;`.
+1. Replace `using AlmediaLink;` and `using AlmediaLink.Models;` with `using AlmediaSDK;`. Replace `using AlmediaLink.UI;` with `using AlmediaSDK.UI;`. In editor tests, replace `using AlmediaLink.Editor.Testing;` with `using AlmediaSDK.Editor.Testing;`.
 2. Rename types and members with the [API mapping](#api-mapping).
 3. Fix what the compiler reports. The sections below cover each case.
 
-Both namespaces define `AlmediaStatus`, `AlmediaLogLevel` and other names. A file that imports both gets ambiguous names. A file that uses `AlmediaSDK` and still needs `AlmediaLinkSettings` writes it in full, as `AlmediaLink.AlmediaLinkSettings`.
-
-Code in an assembly definition needs a reference to `AlmediaSDK`. `AlmediaEditorMock` lives in the `AlmediaLink.Editor` assembly, so editor test assemblies keep that reference. `AlmediaLinkPopupController` lives in the `AlmediaLink` assembly, so a popup built on it keeps that reference too.
+Code in an assembly definition needs a reference to `AlmediaSDK`. `AlmediaEditorMock` lives in the `AlmediaSDK.Editor` assembly, so editor test assemblies reference that too.
 
 ---
 
@@ -82,28 +87,31 @@ The rest maps as follows.
 |---|---|
 | `AlmediaLinkSDK.CurrentStatus` | `Almedia.Status`. See [Status](#status). |
 | `AlmediaLinkSDK.NotAvailableReason` | `Reason` on `AlmediaStatus.NotAvailable` |
-| `AlmediaLinkSDK.ScreenAvailability` | `CanShowRewardHub` and `CanShowOffer` on `AlmediaStatus.Linked` |
+| `AlmediaLinkSDK.ScreenAvailability` | `CanShowRewardHub` and `CanShowOffer` on `Almedia.Status` |
 | `AlmediaLinkSDK.OnScreenAvailabilityChanged` | `Almedia.OnStatusChanged` |
 | `AlmediaLinkSDK.StartLinking(PlacementType)` | `Almedia.StartLinking(AlmediaPlacementType)` |
 | `AlmediaLinkSDK.Engage()` | `Almedia.ShowLink()` or `Almedia.ShowRewardHub()`. See [Starting linking](#starting-linking). |
+| `LinkPopupController.Show()` | `Almedia.ShowLink()`. See [Opening the link popup](#opening-the-link-popup). |
+| `LinkPopupController.Show(AlmediaLinkSource)` | `Almedia.ShowLink(AlmediaLinkSource)` |
 | `AlmediaStatus` enum | `AlmediaStatus` class, with one nested class per status |
 | `AlmediaNotAvailableReason` enum | `AlmediaNotAvailableReason` class |
-| `AlmediaScreenAvailability` | None. Its flags are on `AlmediaStatus.Linked`. |
-| `AlmediaErrorCode`, `AlmediaScreen` and `AlmediaLogLevel` enums | Classes with the same member names. See [Value sets](#value-sets). |
+| `AlmediaScreenAvailability` | None. Its flags are on every `AlmediaStatus`. |
+| `AlmediaErrorCode`, `AlmediaScreen` and `AlmediaLogLevel` enums | Classes with the same member names. `AlmediaScreen` also has `Notification`. See [Value sets](#value-sets). |
 | `PlacementType` enum | `AlmediaPlacementType` class |
 | `InAppScreenResult` and `InAppScreenResultType` | `AlmediaInAppScreenResult`. See [Screen results](#screen-results). |
 | `AlmediaLinkEditorMock` | `AlmediaEditorMock`. See [Editor mock](#editor-mock). |
 | `MockNotification` | `AlmediaNotification` |
 | `MockInGameReward` | `AlmediaInGameReward` |
-| `AlmediaLinkSettings` | Unchanged. Both APIs use it. |
+| `AlmediaLinkSettings` | `AlmediaSettings` |
+| `AlmediaLink.UI.LinkButtonController` and the other UI components | The same names in `AlmediaSDK.UI` |
 
 ---
 
 ## Status
 
-`Almedia.Status` holds the status as an object. It is never `null`. Each status is a nested class of `AlmediaStatus`: `NotInitialized`, `Eligible`, `Linked`, `NotAvailable`, `Blocked` and `Disabled`. `Linked` carries `CanShowRewardHub` and `CanShowOffer`. `NotAvailable` carries `Reason` and `RawReason`.
+`Almedia.Status` holds the status as an object. It is never `null`. Each status is a nested class of `AlmediaStatus`: `NotInitialized`, `Eligible`, `Linked`, `NotAvailable`, `Blocked` and `Disabled`. Every status carries `CanShowLink`, `CanShowRewardHub` and `CanShowOffer`. `NotAvailable` also carries `Reason` and `RawReason`.
 
-Test a status with a type pattern. One event replaces the two `AlmediaLink` events.
+Read the screen flags directly and test the type with a type pattern. One event replaces the two `AlmediaLink` events.
 
 Before:
 
@@ -155,9 +163,9 @@ void OnDisable() => Almedia.OnStatusChanged -= Refresh;
 
 void Refresh(AlmediaStatus status)
 {
-    linkButton.SetActive(status is AlmediaStatus.Eligible);
-    rewardsButton.SetActive(status is AlmediaStatus.Linked { CanShowRewardHub: true });
-    offerButton.SetActive(status is AlmediaStatus.Linked { CanShowOffer: true });
+    linkButton.SetActive(status.CanShowLink);
+    rewardsButton.SetActive(status.CanShowRewardHub);
+    offerButton.SetActive(status.CanShowOffer);
 
     if (status is AlmediaStatus.NotAvailable notAvailable)
         Analytics.Track("link_unavailable", notAvailable.Reason.ToString());
@@ -174,7 +182,7 @@ A `switch` on the status keeps a `default` branch. A later version can add statu
 
 ## Value sets
 
-`AlmediaNotAvailableReason`, `AlmediaErrorCode`, `AlmediaScreen`, `AlmediaLogLevel` and `AlmediaPlacementType` are classes, not enums. Each has a fixed set of static members, named as in the `AlmediaLink` enums. Compare them with `==`. `ToString()` returns the member name.
+`AlmediaNotAvailableReason`, `AlmediaErrorCode`, `AlmediaScreen`, `AlmediaLogLevel` and `AlmediaPlacementType` are classes, not enums. Each has a fixed set of static members, named as in the `AlmediaLink` enums. `AlmediaScreen` also has `Notification`, the page of a notification action, which the `AlmediaLink` enum does not have. Compare them with `==`. `ToString()` returns the member name.
 
 Three enum habits do not carry over:
 
@@ -252,7 +260,7 @@ A `switch` on the result keeps a `default` branch. A later version can add resul
 
 ## Starting linking
 
-`Almedia.Engage()` is a compile error, and the error message names the replacements. Call `ShowLink()` for an eligible player and `ShowRewardHub()` for a linked player with a reward hub.
+`Almedia.Engage()` is a compile error, and the error message names the replacements. Call `ShowLink()` while linking is available and `ShowRewardHub()` while the reward hub is available.
 
 `ShowLink()` shows the link popup, and the popup's button starts linking. `Engage()` started linking without the popup.
 
@@ -268,9 +276,9 @@ After:
 myButton.onClick.AddListener(() =>
 {
     var status = Almedia.Status;
-    if (status is AlmediaStatus.Eligible)
+    if (status.CanShowLink)
         Almedia.ShowLink();
-    else if (status is AlmediaStatus.Linked { CanShowRewardHub: true })
+    else if (status.CanShowRewardHub)
         Almedia.ShowRewardHub();
 });
 ```
@@ -279,9 +287,39 @@ myButton.onClick.AddListener(() =>
 
 ---
 
+## Opening the link popup
+
+`LinkPopupController.Show()` and `Show(AlmediaLinkSource)` are compile errors. `Almedia.ShowLink()` and `Almedia.ShowLink(source)` open the popup. The SDK creates the popup from the prefab in **Almedia → Settings → Default UI Prefabs → Link Popup**. It does not open an instance you placed in a scene.
+
+Before:
+
+```csharp
+[SerializeField] private LinkPopupController _popup;
+
+void OnShopOpened() => _popup.Show(new AlmediaLinkSource("shop"));
+```
+
+After:
+
+```csharp
+void OnShopOpened() => Almedia.ShowLink(new AlmediaLinkSource("shop"));
+```
+
+1. Assign the popup prefab to the **Link Popup** slot. It can be the bundled `LinkPopup`, your Prefab Variant of it, or your own popup built on `AlmediaLinkPopupController`. A settings asset created before 1.3.0 has this slot empty.
+2. Remove the popup instance from your scene, and the field that held it.
+3. Replace the call.
+
+While the **Link Popup** slot is empty, `ShowLink` shows no popup. `OnShown`, `OnCtaClicked` and `OnDismissed` do not fire. Linking starts directly, and the SDK logs a warning through `OnLog` once. A settings asset from before 1.2.0 that has a popup in its Link Popup Override slot is the exception: `ShowLink` shows that popup.
+
+`ShowLink` does nothing unless `Almedia.Status.CanShowLink` is true. `Show()` had no such check.
+
+The `AlmediaLinkPopupController` events, `AlmediaLinkSource` and the Link button's **Source Name** keep their names and values. `AlmediaLinkSource.Kind` has a third value, `AlmediaLinkSourceKind.Notification`. A popup opened from a notification or from a Link button message reports it. Code that reads every kind other than `ShowLink` as a button tap now tests for `LinkButton`.
+
+---
+
 ## Editor mock
 
-`AlmediaEditorMock`, in `AlmediaSDK.Editor.Testing`, takes the `AlmediaSDK` types. Manual mode works as in `AlmediaLinkEditorMock`, and a call before `Initialize` throws as before. Either mock works with either API.
+`AlmediaEditorMock`, in `AlmediaSDK.Editor.Testing`, takes the `AlmediaSDK` types. Manual mode works as in `AlmediaLinkEditorMock`, and an `Emit*` call before `Initialize` throws as before.
 
 | `AlmediaLinkEditorMock` | `AlmediaEditorMock` |
 |---|---|
@@ -324,6 +362,16 @@ A `MockNotification` call with five or six arguments, copied argument for argume
 | A flag changes while the player stays linked | `OnScreenAvailabilityChanged` | `OnStatusChanged` |
 | `Initialize` with a different configuration resets the status | No event | `OnStatusChanged` with `NotInitialized` |
 
-Neither API fires when the reason changes from one unrecognized value to another.
+As before, no event fires when the reason changes from one unrecognized value to another.
 
-When both APIs have subscribers, `Almedia.OnStatusChanged` fires first. Both APIs are up to date before either fires.
+`AlmediaLinkSDK.OnScreenPresented` and `OnScreenDismissed` reported the linking webview, the reward hub and offers. `Almedia.OnScreenPresented` and `Almedia.OnScreenDismissed` also report the page a notification opens, as `AlmediaScreen.Notification`. A game that paused on the `AlmediaLink` events moves its pause and resume to `Almedia`:
+
+```csharp
+// AlmediaLink
+AlmediaLinkSDK.OnScreenPresented += _ => PauseGame();
+AlmediaLinkSDK.OnScreenDismissed += (_, _) => ResumeGame();
+
+// Almedia
+Almedia.OnScreenPresented += _ => PauseGame();
+Almedia.OnScreenDismissed += (_, _) => ResumeGame();
+```

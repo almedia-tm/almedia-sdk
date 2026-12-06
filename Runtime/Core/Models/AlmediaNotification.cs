@@ -40,6 +40,12 @@ namespace AlmediaSDK
         public string IconUrl { get; }
 
         /// <summary>
+        /// The action to perform on tap, or <c>null</c> when the notification has none. When it is set,
+        /// pass the notification to <see cref="Almedia.PerformAction"/> on tap.
+        /// </summary>
+        public AlmediaNotificationAction Action { get; }
+
+        /// <summary>
         /// Alias of <see cref="Display"/>. Until 1.2.0 this carried a free-form backend
         /// category (e.g. <c>"reward"</c>); those values no longer exist on the wire,
         /// so comparisons against them never match.
@@ -48,6 +54,12 @@ namespace AlmediaSDK
         public string Type => Display;
 
         public AlmediaNotification(string id, string title, string message, string timestamp, string display, string iconUrl)
+            : this(id, title, message, timestamp, display, iconUrl, null)
+        {
+        }
+
+        internal AlmediaNotification(string id, string title, string message, string timestamp, string display, string iconUrl,
+            AlmediaNotificationAction action)
         {
             Id = id;
             Title = title;
@@ -56,6 +68,7 @@ namespace AlmediaSDK
             Display = string.IsNullOrEmpty(display) ? "popup" : display;
             IconUrl = string.IsNullOrEmpty(iconUrl) ? null : iconUrl;
             ReceivedAt = ParseTimestamp(timestamp);
+            Action = action;
         }
 
         [Obsolete("The type parameter now feeds Display. Use the (id, title, message, timestamp, display, iconUrl) constructor.")]
@@ -64,9 +77,11 @@ namespace AlmediaSDK
         {
         }
 
+        // Throws FormatException on an unusable action.
         internal static AlmediaNotification FromNotificationItem(NotificationItem item)
         {
-            return new AlmediaNotification(item.id, item.title, item.message, item.timestamp, item.type, item.iconUrl);
+            return new AlmediaNotification(item.id, item.title, item.message, item.timestamp, item.type, item.iconUrl,
+                AlmediaNotificationAction.FromWire(item.actionType, item.actionUrl));
         }
 
         internal static DateTimeOffset? ParseTimestamp(string timestamp)

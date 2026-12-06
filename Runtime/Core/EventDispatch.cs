@@ -3,7 +3,7 @@ using System;
 namespace AlmediaSDK
 {
     // Raises multicast events one subscriber at a time: a throwing subscriber is
-    // reported through AlmediaLog.Error and the remaining subscribers still run.
+    // reported through FailureReport and the remaining subscribers still run.
     internal static class EventDispatch
     {
         // OnLog dispatches through this class too, so a failure report that itself
@@ -47,7 +47,13 @@ namespace AlmediaSDK
             try
             {
                 var method = subscriber.Method;
-                AlmediaLog.Error($"{eventName} handler {method.DeclaringType?.FullName}.{method.Name} threw: {e}");
+                var message = $"{eventName} handler {method.DeclaringType?.FullName}.{method.Name} threw";
+                if (eventName == nameof(AlmediaLog.OnLog) || eventName == nameof(AlmediaLinkBridge.NativeLogReceived))
+                    AlmediaLog.Error($"{message}: {e}");
+                else if (method.DeclaringType?.Assembly == typeof(EventDispatch).Assembly)
+                    FailureReport.Bug(message, e);
+                else
+                    FailureReport.HostCallback(message, e);
             }
             catch
             {
