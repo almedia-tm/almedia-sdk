@@ -8,32 +8,35 @@ The [migration guide](./migration-guide.md) moves integrations built on the `Alm
 
 ## Contents
 
-1. [Overview](#overview)
-2. [Threading](#threading)
-3. [Requirements](#requirements)
-4. [Get your integration keys](#get-your-integration-keys)
-5. [Install the package](#install-the-package)
-6. [Configure the SDK](#configure-the-sdk)
-7. [Customize the UI](#customize-the-ui)
-8. [Initialize the SDK](#initialize-the-sdk)
-9. [Disabled features](#disabled-features)
-10. [Status and lifecycle](#status-and-lifecycle)
-11. [Show the Link Button](#show-the-link-button)
-12. [The linking flow](#the-linking-flow)
-13. [Reward hub](#reward-hub)
-14. [Offers](#offers)
-15. [Boosts](#boosts)
-16. [Pausing your game](#pausing-your-game)
-17. [Reward notifications](#reward-notifications)
-18. [In-game reward grants](#in-game-reward-grants)
-19. [Progress and rewards](#progress-and-rewards)
-20. [iOS - App Tracking Transparency](#ios---app-tracking-transparency)
-21. [Android - Gradle dependencies](#android---gradle-dependencies)
-22. [Logging](#logging)
-23. [Error handling](#error-handling)
-24. [Crash symbolication](#crash-symbolication)
-25. [Editor and play mode](#editor-and-play-mode)
-26. [Troubleshooting](#troubleshooting)
+1. [Overview](#overview) — what the SDK does, and which screens it owns.
+2. [Threading](#threading) — call every SDK method on the Unity main thread.
+3. [Requirements](#requirements) — Unity version, the iOS and Android minimums, and TextMeshPro.
+4. [Get your integration keys](#get-your-integration-keys) — who issues them, and why you need two.
+5. [Install the package](#install-the-package) — adding the package from the Git URL, and checking it landed.
+6. [Configure the SDK](#configure-the-sdk) — the Almedia → Settings window, field by field.
+7. [Customize the UI](#customize-the-ui) — three levels, from text and colours to building your own UI.
+8. [Initialize the SDK](#initialize-the-sdk) — when you need to call it, and what config overrides settings.
+9. [Disabled features](#disabled-features) — hiding part of the Link experience from some or all players.
+10. [Status and lifecycle](#status-and-lifecycle) — the state machine, and which flag gates which screen.
+11. [Show the Link Button](#show-the-link-button) — the prefabs, and building your own button.
+12. [The linking flow](#the-linking-flow) — how the bundled flow is wired, and how to start linking yourself.
+13. [Reward hub](#reward-hub) — the screen showing what the player has earned and what comes next.
+14. [Offers](#offers) — an extra way to earn, in its own screen, available only some of the time.
+15. [Boosts](#boosts) — rewarding the player on Freecash for something they did in your game.
+16. [Pausing your game](#pausing-your-game) — every SDK screen covers your game; pause and resume around it.
+17. [Reward notifications](#reward-notifications) — polling, the default card, and building your own.
+18. [In-game reward grants](#in-game-reward-grants) — crediting rewards the backend asks for, exactly once.
+19. [Progress and rewards](#progress-and-rewards) — the snapshot of what a linked player has earned so far.
+20. [iOS - App Tracking Transparency](#ios---app-tracking-transparency) — the `Info.plist` key, and when the SDK reads the IDFA.
+21. [iOS - App Store privacy labels](#ios---app-store-privacy-labels) — what to declare under App Privacy.
+22. [Android - Google Play Data safety](#android---google-play-data-safety) — what to declare in Play Console.
+23. [Android - Gradle dependencies](#android---gradle-dependencies) — the libraries the native AAR pulls in.
+24. [Logging](#logging) — turning runtime logs on, and where they go.
+25. [Error handling](#error-handling) — subscribing to `OnErrorOccurred`, and what reaches it.
+26. [Crash symbolication](#crash-symbolication) — the symbols shipped with each native plugin.
+27. [Editor and play mode](#editor-and-play-mode) — what survives a domain reload, and driving non-happy paths.
+28. [Test your integration](#test-your-integration) — pointing a development build at the testing backend.
+29. [Troubleshooting](#troubleshooting) — symptoms, and what to check for each.
 
 ---
 
