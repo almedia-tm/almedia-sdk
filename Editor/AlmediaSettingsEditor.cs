@@ -5,18 +5,16 @@ using UnityEngine;
 
 namespace AlmediaSDK.Editor
 {
+    // Inside the namespace, so that it wins over the runtime's AlmediaSDK.UI namespace.
+    using UI = AlmediaEditorUI;
+
     public class AlmediaSettingsEditor : EditorWindow
     {
         private const string PrefPrefix = "com.almedialink.";
 
         private SerializedObject _serializedObject;
         private Vector2 _scrollPosition;
-
-        // Styles - GUIStyle does not survive domain reload reliably, so we
-        // rebuild every OnGUI. No persistent flag.
-        private GUIStyle _titleStyle;
-        private GUIStyle _headerStyle;
-        private GUIStyle _envValueStyle;
+        [NonSerialized] private Rect _view;
 
         // SDK Configuration
         private SerializedProperty _iosIntegrationKey;
@@ -50,18 +48,19 @@ namespace AlmediaSDK.Editor
         internal const string LinkPopupHelp =
             "The popup ShowLink() presents. Assign a Prefab Variant, or a prefab with your own " +
             "AlmediaLinkPopupController, to customize it. A LinkButton opens the popup assigned on the " +
-            "button itself. A popup assigned here ships in every build. Clear it if you never call ShowLink().";
+            "button itself. Clear it to have ShowLink() start linking without a popup; notifications that open " +
+            "the link popup then start linking directly too. A popup assigned here ships in every build.";
 
         internal const string OfferPopupHelp =
             "The popup ShowOffer() presents before the offer screen. Assign a Prefab Variant, or a prefab with " +
-            "your own AlmediaOfferPopupController, to customize it. Clear it when the game shows its own popup " +
-            "before ShowOffer(). A popup assigned here ships in every build.";
+            "your own AlmediaOfferPopupController, to customize it. Clear it to have ShowOffer() open the offer screen " +
+            "without a popup. A popup assigned here ships in every build.";
 
         [MenuItem("Almedia/Settings")]
         public static void ShowWindow()
         {
             var window = GetWindow<AlmediaSettingsEditor>(true, "Almedia SDK");
-            window.minSize = new Vector2(500, 450);
+            window.minSize = new Vector2(520, 460);
             window.Show();
         }
 
@@ -85,28 +84,6 @@ namespace AlmediaSDK.Editor
         {
             LoadSettings();
             Repaint();
-        }
-
-        private void InitStyles()
-        {
-            _titleStyle = new GUIStyle(EditorStyles.label)
-            {
-                fontSize = 14,
-                fontStyle = FontStyle.Bold,
-                fixedHeight = 20
-            };
-
-            _headerStyle = new GUIStyle(EditorStyles.label)
-            {
-                fontSize = 12,
-                fontStyle = FontStyle.Bold,
-                fixedHeight = 18
-            };
-
-            _envValueStyle = new GUIStyle(EditorStyles.label)
-            {
-                alignment = TextAnchor.MiddleRight
-            };
         }
 
         private void LoadSettings()
@@ -144,46 +121,52 @@ namespace AlmediaSDK.Editor
 
         private void OnGUI()
         {
-            InitStyles();
+            UI.BeginGUI();
 
             if (_serializedObject == null || _serializedObject.targetObject == null)
             {
-                EditorGUILayout.HelpBox("Settings asset not found.", MessageType.Warning);
-                if (GUILayout.Button("Create Settings Asset"))
-                    LoadSettings();
+                DrawHeader();
+                using (new EditorGUILayout.VerticalScope(UI.Style.Body))
+                {
+                    EditorGUILayout.HelpBox("Settings asset not found.", MessageType.Warning);
+                    GUILayout.Space(4);
+                    if (GUILayout.Button("Create Settings Asset", GUILayout.Height(24)))
+                        LoadSettings();
+                }
                 return;
             }
 
             _serializedObject.Update();
 
-            _scrollPosition = EditorGUILayout.BeginScrollView(_scrollPosition);
-
-            // Header
-            GUILayout.Space(8);
-            EditorGUILayout.LabelField("Almedia SDK", _titleStyle);
-            EditorGUILayout.LabelField($"v{Almedia.Version}", EditorStyles.miniLabel);
-            GUILayout.Space(8);
-
-            // Sections
-            DrawStaticSection("SDK Configuration", DrawSDKConfiguration);
-            GUILayout.Space(4);
-            DrawCollapsibleSection("show_disabled_features", "Disabled Features", DrawDisabledFeatures);
-            GUILayout.Space(4);
-            DrawCollapsibleSection("show_game", "Game", DrawGame);
-            GUILayout.Space(4);
-            DrawCollapsibleSection("show_notifications", "Notifications", DrawNotifications, false);
-            GUILayout.Space(4);
-            DrawCollapsibleSection("show_prefab_overrides", "Default UI Prefabs", DrawDefaultUIPrefabs, false);
-            GUILayout.Space(8);
-            DrawEnvironment();
-
-            EditorGUILayout.EndScrollView();
-
-            if (GUI.changed)
+            DrawHeader();
+            _scrollPosition = UI.BeginScroll(_scrollPosition, _view);
+            using (new EditorGUILayout.VerticalScope(UI.Style.Body))
             {
-                _serializedObject.ApplyModifiedProperties();
-                EditorUtility.SetDirty(_serializedObject.targetObject);
+                AlmediaUpgrade.DrawSection();
+
+                // Opening and closing a section changes no setting, so only the fields count here.
+                EditorGUI.BeginChangeCheck();
+                DrawPanel(null, "SDK Configuration", DrawSDKConfiguration);
+                DrawPanel("show_disabled_features", "Disabled Features", DrawDisabledFeatures);
+                DrawPanel("show_game", "Game", DrawGame);
+                DrawPanel("show_notifications", "Notifications", DrawNotifications, false);
+                DrawPanel("show_prefab_overrides", "Default UI Prefabs", DrawDefaultUIPrefabs, false);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    _serializedObject.ApplyModifiedProperties();
+                    EditorUtility.SetDirty(_serializedObject.targetObject);
+                }
             }
+            UI.EndScroll(ref _view);
+        }
+
+        private static void DrawHeader()
+        {
+            UI.BeginBand();
+            if (!UI.Logo(18)) GUILayout.Label("Almedia", UI.Style.Title, GUILayout.Height(18));
+            GUILayout.Space(12);
+            GUILayout.Label("SDK " + Almedia.Version, UI.Style.Muted);
+            UI.EndBand();
         }
 
         #region Sections
@@ -232,12 +215,14 @@ namespace AlmediaSDK.Editor
         internal static void DrawGameFields(SerializedProperty gameName, SerializedProperty gameIcon,
             SerializedProperty currencyIcon, SerializedProperty currencyAmount, SerializedProperty currencyName)
         {
-            EditorGUILayout.HelpBox(GameHelp, MessageType.Info);
+            UI.Description(GameHelp);
+            GUILayout.Space(2);
             DrawField(gameName, "Game Name");
             DrawSprite(gameIcon, "Game Icon");
             GUILayout.Space(4);
-            EditorGUILayout.LabelField("In-Game Currency", EditorStyles.miniBoldLabel);
-            EditorGUILayout.HelpBox(CurrencyHelp, MessageType.Info);
+            UI.SubHeading("In-Game Currency");
+            UI.Description(CurrencyHelp);
+            GUILayout.Space(2);
             DrawSprite(currencyIcon, "Currency Icon");
             currencyAmount.intValue = Mathf.Max(0, EditorGUILayout.IntField("Currency Amount", currencyAmount.intValue));
             DrawField(currencyName, "Currency Name");
@@ -246,8 +231,9 @@ namespace AlmediaSDK.Editor
         internal static void DrawOfferCurrencyFields(SerializedProperty icon, SerializedProperty amount, SerializedProperty name)
         {
             GUILayout.Space(4);
-            EditorGUILayout.LabelField("Offer Currency", EditorStyles.miniBoldLabel);
-            EditorGUILayout.HelpBox(OfferCurrencyHelp, MessageType.Info);
+            UI.SubHeading("Offer Currency");
+            UI.Description(OfferCurrencyHelp);
+            GUILayout.Space(2);
             DrawSprite(icon, "Offer Currency Icon");
             amount.intValue = Mathf.Max(0, EditorGUILayout.IntField("Offer Currency Amount", amount.intValue));
             DrawField(name, "Offer Currency Name");
@@ -267,72 +253,44 @@ namespace AlmediaSDK.Editor
 
         private void DrawDefaultUIPrefabs()
         {
-            EditorGUILayout.HelpBox(LinkPopupHelp, MessageType.Info);
+            UI.Description(LinkPopupHelp);
+            GUILayout.Space(2);
             DrawField(_linkPopupPrefab, "Link Popup");
-            GUILayout.Space(6);
-            EditorGUILayout.HelpBox(OfferPopupHelp, MessageType.Info);
+            GUILayout.Space(8);
+            UI.Description(OfferPopupHelp);
+            GUILayout.Space(2);
             DrawField(_offerPopupPrefab, "Offer Popup");
-            GUILayout.Space(6);
-            EditorGUILayout.HelpBox(
+            GUILayout.Space(8);
+            UI.Description(
                 "The notification UI and the Link button banner the SDK spawns when 'Enable Default Notification UI' is on. " +
                 "Assign Prefab Variants, or a prefab with your own AlmediaNotificationsController or AlmediaLinkBannerController, to " +
                 "customize; variants automatically receive SDK updates for non-overridden properties. " +
                 "Disabling the toggle clears these references so the prefabs (and their art) stay out " +
-                "of your build; re-enabling restores the bundled defaults.",
-                MessageType.Info);
+                "of your build; re-enabling restores the bundled defaults.");
+            GUILayout.Space(2);
             DrawField(_notificationCardPrefab, "Notification Card");
             DrawField(_activityOverlayPrefab, "Activity Overlay");
             DrawField(_linkBannerPrefab, "Link Banner");
-        }
-
-        private void DrawEnvironment()
-        {
-            using (new EditorGUILayout.VerticalScope("box"))
-            {
-                EditorGUILayout.LabelField("Environment", _headerStyle);
-                GUILayout.Space(2);
-                DrawEnvRow("Unity Version", Application.unityVersion);
-                DrawEnvRow("Platform", EditorUserBuildSettings.activeBuildTarget.ToString());
-                DrawEnvRow("SDK Version", Almedia.Version);
-            }
         }
 
         #endregion
 
         #region Helpers
 
-        private void DrawStaticSection(string title, Action drawContent)
-        {
-            using (new EditorGUILayout.VerticalScope("box"))
-            {
-                EditorGUILayout.LabelField(title, _headerStyle);
-                GUILayout.Space(4);
-                drawContent();
-            }
-        }
-
-        private void DrawCollapsibleSection(string key, string title, Action drawContent, bool defaultOpen = true)
+        /// <param name="key">The EditorPrefs key that remembers whether the section is open, or null for one that stays open.</param>
+        private static void DrawPanel(string key, string title, Action drawContent, bool defaultOpen = true)
         {
             string prefKey = PrefPrefix + key;
-            bool expanded = EditorPrefs.GetBool(prefKey, defaultOpen);
+            bool open = key == null || EditorPrefs.GetBool(prefKey, defaultOpen);
 
-            using (new EditorGUILayout.VerticalScope("box"))
+            bool nowOpen = UI.Header(open, title, key != null);
+            if (key != null && nowOpen != open) EditorPrefs.SetBool(prefKey, nowOpen);
+            if (nowOpen)
             {
-                EditorGUILayout.BeginHorizontal();
-                bool newExpanded = EditorGUILayout.Foldout(expanded, "", true);
-                EditorGUILayout.LabelField(title, _headerStyle);
-                GUILayout.FlexibleSpace();
-                EditorGUILayout.EndHorizontal();
-
-                if (newExpanded != expanded)
-                    EditorPrefs.SetBool(prefKey, newExpanded);
-
-                if (newExpanded)
-                {
-                    GUILayout.Space(4);
-                    drawContent();
-                }
+                GUILayout.Space(6);
+                drawContent();
             }
+            GUILayout.Space(12);
         }
 
         /// <summary>
@@ -371,11 +329,11 @@ namespace AlmediaSDK.Editor
         /// </summary>
         internal static void DrawFeatureToggles(SerializedProperty names)
         {
-            EditorGUILayout.HelpBox(
+            UI.Description(
                 "Parts of the Link experience this game hides from every player. Permanent choices " +
                 "go here; per-player rollouts and A/B tests are driven from code, which adds to this " +
-                "set and never removes from it. The backend enforces the set.",
-                MessageType.Info);
+                "set and never removes from it. The backend enforces the set.");
+            GUILayout.Space(2);
 
             foreach (var feature in AlmediaSDK.AlmediaFeature.All)
             {
@@ -429,14 +387,6 @@ namespace AlmediaSDK.Editor
             DrawField(prop, label);
             if (string.IsNullOrWhiteSpace(prop.stringValue))
                 EditorGUILayout.HelpBox(warning, MessageType.Warning);
-        }
-
-        private void DrawEnvRow(string label, string value)
-        {
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField(label);
-            EditorGUILayout.LabelField(value, _envValueStyle);
-            EditorGUILayout.EndHorizontal();
         }
 
         #endregion

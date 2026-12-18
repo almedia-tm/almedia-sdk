@@ -51,7 +51,7 @@ The SDK is split into three layers:
 
 ## Threading
 
-Call every SDK method on the **Unity main thread**. This includes `Initialize`, `ShowLink`, `StartLinking`, `ShowRewardHub`, `ShowOffer` and `ShowBoost`. A call from another thread can fail. Callbacks from other SDKs, such as remote config, login or ads, can run on a background thread. Move to the main thread before you call the SDK from one.
+Call every SDK method on the **Unity main thread**. This includes `Initialize`, `ShowLink`, `ShowRewardHub`, `ShowOffer` and `ShowBoost`. A call from another thread can fail. Callbacks from other SDKs, such as remote config, login or ads, can run on a background thread. Move to the main thread before you call the SDK from one.
 
 Every public event on `Almedia` - `OnStatusChanged`, `OnLinkCompleted`, `OnNotificationsReceived`, `OnInGameRewardGrantRequested`, `OnProgressUpdated`, `OnTaskCompleted`, `OnBalanceChanged`, `OnButtonStateChanged`, `OnButtonNotificationsReceived`, `OnErrorOccurred`, `OnScreenPresented`, `OnScreenDismissed`, `OnLog` - fires on the **Unity main thread**. So do `OnShown`, `OnCtaClicked` and `OnDismissed` on `AlmediaLinkPopupController`. Handlers can touch `GetComponent`, `transform`, `UnityEngine.UI` elements, and any other Unity API directly. They can also call SDK methods.
 
@@ -75,7 +75,7 @@ Additional requirements:
 - For Android builds: `minSdkVersion 23` (or higher) in the Gradle template.
 - On Unity 6: nothing to do for TMP Essential Resources imported on Unity 2022.3. The SDK updates the one shader its popups need - see [Troubleshooting](#troubleshooting).
 
-The SDK ships with **zero third-party runtime dependencies on the Unity side**. The native plugins pull standard AndroidX and Kotlin libraries - see [Android - Gradle dependencies](#android---gradle-dependencies).
+The SDK ships with **zero third-party runtime dependencies on the Unity side**. The native plugins pull Kotlin coroutines and kotlinx serialization - see [Android - Gradle dependencies](#android---gradle-dependencies).
 
 ---
 
@@ -312,7 +312,7 @@ The two combine as a union: the asset is the floor for every player, code adds f
 |-----------------|------------------------------|
 | `Linking`       | The linking entry point. Status reads `NotAvailable` with reason `Disabled`, so the bundled `LinkButton` hides. A player who already linked is untouched. |
 | `RewardHub`     | The reward hub. `CanShowRewardHub` is false and `ShowRewardHub()` is a no-op. |
-| `Offer`         | The offer screen and the offer popup. `CanShowOffer` is false, `ShowOffer()` shows no popup and opens nothing, and `StartOffer()` is a no-op. |
+| `Offer`         | The offer screen and the offer popup. `CanShowOffer` is false, and `ShowOffer()` shows no popup and opens nothing. |
 | `Notifications` | Any Almedia notification, in the SDK's UI or yours. Reward grants still arrive. |
 
 The set is declared at initialization only. There is no runtime call; a game whose remote config arrives late re-initializes with the new set, and `Initialize` with a different set already re-initializes. The backend enforces the declaration and the SDK reacts to the status it returns, so nothing else in your integration changes. In the Editor, `AlmediaEditorMock.EmitStatus(new AlmediaStatus.NotAvailable("disabled"))` models a player whose linking is disabled.
@@ -536,7 +536,7 @@ private void OnStatus(AlmediaStatus status) =>
     myLinkButton.gameObject.SetActive(status.CanShowLink);
 ```
 
-The popup comes from **Almedia → Settings → Default UI Prefabs → Link Popup**. The settings asset the SDK creates on first import has the bundled popup there. A settings asset created before 1.3.0 keeps the slot empty after the upgrade. Until you assign a popup there, `ShowLink()` shows the popup in the Link Popup Override slot of a settings asset from before 1.2.0. With neither assigned, it shows no popup: linking starts directly, no popup event fires, and the SDK logs a warning through `OnLog` once. A popup assigned in the slot ships in every build. Clear the slot if you never call `ShowLink()`.
+The popup comes from **Almedia → Settings → Default UI Prefabs → Link Popup**. The settings asset the SDK creates on first import has the bundled popup there. A settings asset created before 1.3.0 keeps the slot empty after the upgrade. Until you assign a popup there, `ShowLink()` shows the popup in the Link Popup Override slot of a settings asset from before 1.2.0. With neither assigned, it shows no popup: linking starts directly, no popup event fires, and the SDK logs a warning through `OnLog` once. Clear the slot when the game shows its own popup before `ShowLink()`, so the player does not get two popups in a row. Notifications and messages that open the link popup then start linking directly too. A popup assigned in the slot ships in every build. Clear the slot if you never call `ShowLink()`.
 
 #### Your own popup
 
@@ -639,13 +639,7 @@ An offer is an extra monetization webview surface for a linked player. Open it w
 Almedia.ShowOffer();
 ```
 
-`ShowOffer()` first shows the offer popup: three steps to a reward, and a button that opens the offer screen. The popup comes from **Almedia → Settings → Default UI Prefabs → Offer Popup**. The settings asset the SDK creates on first import has the bundled popup there. An existing settings asset keeps the slot empty after the upgrade, and `ShowOffer()` keeps opening the offer screen directly. Clear the slot when the game shows its own popup before `ShowOffer()`, so the player does not get two popups in a row. A popup assigned in the slot ships in every build.
-
-To open the offer screen without the popup, whatever the slot holds, call:
-
-```csharp
-Almedia.StartOffer();
-```
+`ShowOffer()` first shows the offer popup: three steps to a reward, and a button that opens the offer screen. The popup comes from **Almedia → Settings → Default UI Prefabs → Offer Popup**. The settings asset the SDK creates on first import has the bundled popup there. An existing settings asset keeps the slot empty after the upgrade. With the slot empty, `ShowOffer()` opens the offer screen directly, and the SDK logs a warning through `OnLog` once. Clear the slot when the game shows its own popup before `ShowOffer()`, so the player does not get two popups in a row. A popup assigned in the slot ships in every build.
 
 Step 3 of the popup and its button show the in-game reward of an offer, set in **Almedia → Settings → Game**; see [Game](#game). The popup closes when the offer screen opens, when the player closes it, when another SDK screen or the link popup opens, and when the offer screen is no longer available.
 
@@ -683,8 +677,6 @@ public class MyOfferPopup : AlmediaOfferPopupController
 
 Assign the prefab to the **Offer Popup** slot. The SDK instantiates it once as a root object, keeps it across scenes, and calls `ShowPopup` on every `ShowOffer()`. Put a Canvas on the prefab's root object. `StartOffer` records the tap and opens the offer screen; `Dismiss` records the close and hides the popup. Both do nothing while the popup is not open.
 
-For a popup that does not derive from `AlmediaOfferPopupController`, clear the slot, show your popup yourself, and call `Almedia.StartOffer()` from its button.
-
 ### Availability comes and goes
 
 The offer screen opens only while the player currently has an offer, and that can change between syncs: an offer available at launch may be gone an hour later, and one that was absent may appear. Check `CanShowOffer` before calling. `ShowOffer()` shows the popup only while it is true. Calling in any state is still safe - when there is no offer, the call does nothing and the reason is logged through `OnLog`.
@@ -710,7 +702,7 @@ Almedia.OnScreenDismissed += (screen, result) =>
 };
 ```
 
-Only one in-app screen can be open at a time - calling `StartOffer()`, or tapping the popup's button, while the reward hub (or the linking flow) is showing is ignored with a log, and no lifecycle event fires for the ignored call. `ShowOffer()` shows no popup then.
+Only one in-app screen can be open at a time - calling `ShowOffer()`, or tapping the popup's button, while the reward hub (or the linking flow) is showing is ignored with a log, no popup shows, and no lifecycle event fires for the ignored call.
 
 ---
 
@@ -808,7 +800,7 @@ A notification can have an action. Tapping the card or a row in the list perform
 
 - `OpenWebview` opens the page in the SDK's in-app screen. [`OnScreenPresented`](#pausing-your-game) and `OnScreenDismissed` fire with `AlmediaScreen.Notification`, as for the other SDK screens. The page can also be sent inline as a `data:text/html` URL of up to 262,144 characters.
 - `OpenBrowser` opens the URL in the system browser or in the app that handles it, and the game goes to the background. A `mailto:` or `sms:` URL opens a composer.
-- `ShowRewardHub` and `ShowOffer` open the same screens as `Almedia.ShowRewardHub()` and `Almedia.StartOffer()`, with the same guards and lifecycle events. The offer popup does not show.
+- `ShowRewardHub` and `ShowOffer` open the reward hub and the offer screen directly, with the same guards and lifecycle events as `Almedia.ShowRewardHub()` and `Almedia.ShowOffer()`. The offer popup does not show.
 - `ShowLink` presents the link popup as `Almedia.ShowLink()` does: native checks that the player can link and counts the tap, then the SDK shows the popup assigned in **Almedia → Settings**, or starts linking when none is assigned. The link reports the `Notification` placement.
 
 The card closes when its action starts. While the SDK is not ready, a tap does nothing and the card stays. The list stays open. A notification without an action does nothing on tap, and a tap on a stacked card only opens the list.
@@ -1078,7 +1070,7 @@ The SDK collects:
 | Purchases | Purchase History | Yes | No | Analytics, App Functionality |
 | Diagnostics | Other Diagnostic Data | Yes | No | App Functionality |
 
-**Device ID** covers IDFV (always) and IDFA (when the player grants ATT). **User ID** covers the `AccountId` you pass in config and the App Store account's app transaction ID, which the SDK reads on App Store and TestFlight installs to prevent fraud. **Product Interaction** covers SDK analytics events (session, linking, notifications). **Advertising Data** covers the ad impressions you report with `Almedia.Track`, and **Purchase History** the purchases and refunds - skip each one if you don't send them. **Other Diagnostic Data** covers the device checks the SDK sends to prevent fraud, such as simulator, jailbreak and debugger checks.
+**Device ID** covers IDFV (always), IDFA (when the player grants ATT) and the SDK's install ID. **User ID** covers the `AccountId` you pass in config and the App Store account's app transaction ID, which the SDK reads on App Store and TestFlight installs to prevent fraud. **Product Interaction** covers SDK analytics events (session, linking, notifications). **Advertising Data** covers the ad impressions you report with `Almedia.Track`, and **Purchase History** the purchases and refunds - skip each one if you don't send them. **Other Diagnostic Data** covers the device checks the SDK sends to prevent fraud, such as simulator, jailbreak and debugger checks, and the install source.
 
 If your app already declares any of these for its own reasons, don't duplicate - just make sure the existing entry includes the purposes and attributes above.
 
@@ -1092,14 +1084,14 @@ The SDK collects:
 
 | Category | Data type | Purposes |
 |---|---|---|
-| Device or other IDs | Device or other IDs | App functionality, Advertising or marketing |
+| Device or other IDs | Device or other IDs | App functionality, Analytics, Advertising or marketing, Fraud prevention, security, and compliance |
 | Personal info | User IDs | App functionality |
 | App activity | App interactions | Analytics |
 | App activity | Other actions | Analytics |
-| Financial info | Purchase history | Analytics, App functionality |
+| Financial info | Purchase history | Analytics, App functionality, Fraud prevention, security, and compliance |
 | App info and performance | Diagnostics | Fraud prevention, security, and compliance |
 
-**Device or other IDs** covers the advertising ID (when the player has not opted out), the app set ID, and the Adjust, AppsFlyer and Tapjoy IDs when those SDKs are present. **User IDs** applies only if you pass an `AccountId` in config - skip it if you don't. **App interactions** covers SDK analytics events (session, linking, notifications). **Other actions** covers the ad impressions you report with `Almedia.Track`, and **Purchase history** the purchases and refunds - skip each one if you don't send them. **Diagnostics** covers the device checks the SDK sends to prevent fraud, such as emulator, root and debugger checks.
+**Device or other IDs** covers the advertising ID (when the player has not opted out), the app set ID, the SDK's install ID, and the Adjust, AppsFlyer and Tenjin IDs when those SDKs are present. **User IDs** applies only if you pass an `AccountId` in config - skip it if you don't. **App interactions** covers SDK analytics events (session, linking, notifications). **Other actions** covers the player events you report with `Almedia.Track`, such as levels, ad impressions and virtual currency, and **Purchase history** the purchases and refunds - skip each one if you don't send them. **Diagnostics** covers the device checks the SDK sends to prevent fraud, such as emulator, root and debugger checks, and the install source.
 
 All of it is sent over HTTPS, so answer yes to encryption in transit. The SDK collects this data whenever it runs, so mark each type as required.
 
@@ -1109,14 +1101,11 @@ If your app already declares any of these for its own reasons, don't duplicate -
 
 ## Android - Gradle dependencies
 
-The native AAR pulls in standard AndroidX and Kotlin libraries:
+The native AAR pulls in these Kotlin libraries, and no AndroidX or Google Play services library:
 
-- `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2`
-- `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2`
-- `org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0`
-- `androidx.lifecycle:lifecycle-runtime-ktx:2.6.2`
-- `androidx.lifecycle:lifecycle-process:2.6.2`
-- `androidx.datastore:datastore-preferences:1.0.0`
+- `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3`
+- `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3`
+- `org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.1`
 
 **Host projects do not configure any of this.** The SDK ships these in a Unity `.androidlib` subproject at `Packages/com.almedia.sdk/Plugins/Android/AlmediaSDK.androidlib/`. Unity links the subproject into the generated Gradle project automatically; the dependencies resolve as part of the standard Android build.
 
@@ -1302,7 +1291,7 @@ Both `com.almedia.link` and `com.almedia.sdk` are in `Packages/manifest.json`. R
 The SDK copies the default asset once after import. If that did not happen, force it by opening **Almedia → Settings** from the menu bar; the window creates the asset if it is not present.
 
 **Android build fails with "duplicate class" or D8 dexing errors.**
-A conflicting version of an AndroidX or Kotlin library is likely present. Most often this means another plugin pulled a newer `androidx.datastore:datastore-preferences` past the SDK's 1.0.0 pin — inspect the generated Gradle output (Library/Bee/Android) and check the resolved version. If a stale `// >>> almedia-link deps` block from an older SDK version is still in `Assets/Plugins/Android/mainTemplate.gradle`, delete it (the SDK no longer manages that block — deps come from `AlmediaSDK.androidlib`). If EDM4U is in use, force a re-resolve via **Assets → External Dependency Manager → Android Resolver → Resolve**.
+A conflicting version of a Kotlin library is likely present. Most often this means another plugin pulled a different `kotlinx-coroutines` or `kotlinx-serialization-json` than the SDK's 1.7.3 and 1.5.1 — inspect the generated Gradle output (Library/Bee/Android) and check the resolved version. If a stale `// >>> almedia-link deps` block from an older SDK version is still in `Assets/Plugins/Android/mainTemplate.gradle`, delete it (the SDK no longer manages that block — deps come from `AlmediaSDK.androidlib`). If EDM4U is in use, force a re-resolve via **Assets → External Dependency Manager → Android Resolver → Resolve**.
 
 **iOS build is missing `NSUserTrackingUsageDescription`.**
 The SDK's post-build hook adds a default value on every iOS build (unless the host or another SDK already set it). If it's still missing, confirm another post-processor isn't stripping it; you can always set the key explicitly via **Player Settings → iOS → Other Settings → Custom Info.plist entries**.

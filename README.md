@@ -29,7 +29,7 @@ The SDK has three layers:
 | iOS      | 13.x             | 16.x, 17.x, 18.x, 26.x |
 | Android  | API 23           | API 25-37    |
 
-The native plugins pull standard AndroidX and Kotlin libraries - see the [integration guide](./Documentation~/integration-guide.md#android---gradle-dependencies).
+The native plugins pull Kotlin coroutines and kotlinx serialization - see the [integration guide](./Documentation~/integration-guide.md#android---gradle-dependencies).
 
 ---
 

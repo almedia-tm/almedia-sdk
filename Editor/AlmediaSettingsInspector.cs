@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace AlmediaSDK.Editor
 {
+    // Inside the namespace, so that it wins over the runtime's AlmediaSDK.UI namespace.
+    using UI = AlmediaEditorUI;
+
     [CustomEditor(typeof(AlmediaSettings))]
     public class AlmediaSettingsInspector : UnityEditor.Editor
     {
@@ -13,7 +16,7 @@ namespace AlmediaSDK.Editor
             var prevLabelWidth = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = 220;
 
-            EditorGUILayout.LabelField("SDK Configuration", EditorStyles.boldLabel);
+            UI.Heading("SDK Configuration");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_iosIntegrationKey"), "iOS Integration Key");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_androidIntegrationKey"), "Android Integration Key");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_notificationPollIntervalSeconds"), "Polling Interval (sec)");
@@ -21,11 +24,11 @@ namespace AlmediaSDK.Editor
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_autoInitializeFromPrefab"), "Auto-Initialize From Prefabs");
 
             GUILayout.Space(8);
-            EditorGUILayout.LabelField("Disabled Features", EditorStyles.boldLabel);
+            UI.Heading("Disabled Features");
             AlmediaSettingsEditor.DrawFeatureToggles(serializedObject.FindProperty("_disabledFeatures"));
 
             GUILayout.Space(8);
-            EditorGUILayout.LabelField("Game", EditorStyles.boldLabel);
+            UI.Heading("Game");
             AlmediaSettingsEditor.DrawGameFields(
                 serializedObject.FindProperty("_gameName"),
                 serializedObject.FindProperty("_gameIcon"),
@@ -38,23 +41,22 @@ namespace AlmediaSDK.Editor
                 serializedObject.FindProperty("_offerCurrencyName"));
 
             GUILayout.Space(8);
-            EditorGUILayout.LabelField("Notifications", EditorStyles.boldLabel);
+            UI.Heading("Notifications");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_overlayTitle"), "Activity Overlay Title");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_notificationBackgroundColor"), "Background Color");
 
             GUILayout.Space(8);
-            EditorGUILayout.LabelField("Default UI Prefabs", EditorStyles.boldLabel);
-            EditorGUILayout.HelpBox(AlmediaSettingsEditor.LinkPopupHelp, MessageType.Info);
+            UI.Heading("Default UI Prefabs");
+            UI.Description(AlmediaSettingsEditor.LinkPopupHelp);
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_linkPopupPrefab"), "Link Popup");
             GUILayout.Space(4);
-            EditorGUILayout.HelpBox(AlmediaSettingsEditor.OfferPopupHelp, MessageType.Info);
+            UI.Description(AlmediaSettingsEditor.OfferPopupHelp);
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_offerPopupPrefab"), "Offer Popup");
             GUILayout.Space(4);
-            EditorGUILayout.HelpBox(
+            UI.Description(
                 "The notification UI the SDK spawns when the default UI is enabled. Assign Prefab " +
                 "Variants, or a prefab with your own AlmediaNotificationsController, to customize; " +
-                "disabling the toggle clears these so the prefabs stay out of your build.",
-                MessageType.Info);
+                "disabling the toggle clears these so the prefabs stay out of your build.");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_notificationCardPrefab"), "Notification Card");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_activityOverlayPrefab"), "Activity Overlay");
             AlmediaSettingsEditor.DrawField(serializedObject.FindProperty("_linkBannerPrefab"), "Link Banner");

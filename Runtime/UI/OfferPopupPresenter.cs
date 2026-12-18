@@ -13,6 +13,7 @@ namespace AlmediaSDK.UI
         private static AlmediaOfferPopupController _prefab;
         private static bool _subscribed;
         private static bool _popupWithoutCanvasWarned;
+        private static bool _missingPopupWarned;
 
         /// <summary>
         /// True when the popup is open after the call. False when the slot is empty or the popup failed
@@ -22,7 +23,11 @@ namespace AlmediaSDK.UI
         {
             var settings = AlmediaSettings.Load();
             var prefab = settings != null ? settings.OfferPopupPrefab : null;
-            if (prefab == null) return false;
+            if (prefab == null)
+            {
+                WarnMissingPopupOnce();
+                return false;
+            }
 
             var live = Live();
             if (live != null && live.IsOpen)
@@ -76,11 +81,21 @@ namespace AlmediaSDK.UI
             Almedia.OnScreenPresented -= HandleScreenPresented;
             _subscribed = false;
             _popupWithoutCanvasWarned = false;
+            _missingPopupWarned = false;
 
             if (_popup != null)
                 Object.Destroy(_popup.gameObject);
             _popup = null;
             _prefab = null;
+        }
+
+        private static void WarnMissingPopupOnce()
+        {
+            if (_missingPopupWarned) return;
+            _missingPopupWarned = true;
+            AlmediaLog.Warning(
+                "ShowOffer: no Offer Popup assigned in Almedia > Settings; the offer screen opens directly. " +
+                "Assign the Offer Popup there to show the popup first.");
         }
 
         private static void Subscribe()

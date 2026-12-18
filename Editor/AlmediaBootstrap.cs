@@ -20,6 +20,7 @@ namespace AlmediaSDK.Editor
         private const string PkgDefaults = AlmediaSDK.AlmediaPackage.Root + "/Editor/Defaults";
         private const string LegacyDir   = "Assets/AlmediaLink";
         private const string LegacyAsset = LegacyDir + "/Resources/AlmediaLinkSettings.asset";
+        private const string LegacyIconMap = LegacyDir + "/Resources/NotificationIconMap.asset";
 
         private static string _lastWarning;
 
@@ -77,6 +78,10 @@ namespace AlmediaSDK.Editor
                 EditorUtility.SetDirty(moved);
                 AssetDatabase.SaveAssetIfDirty(moved);
             }
+
+            // To the trash, not deleted: a map the developer edited can be brought back.
+            if (File.Exists(LegacyIconMap) && AssetDatabase.MoveAssetToTrash(LegacyIconMap))
+                Debug.Log($"[Almedia] Moved {LegacyIconMap} to the trash: 1.2.0 stopped using it.");
 
             DeleteIfEmpty($"{LegacyDir}/Resources");
             bool legacyRemoved = DeleteIfEmpty(LegacyDir);

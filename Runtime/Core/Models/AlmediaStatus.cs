@@ -21,7 +21,7 @@ namespace AlmediaSDK
         private AlmediaStatus() { }
 
         /// <summary>
-        /// Whether <see cref="Almedia.ShowLink()"/> and <see cref="Almedia.StartLinking()"/> can open
+        /// Whether <see cref="Almedia.ShowLink()"/> can open
         /// linking right now, whatever the status. It does not promise the linking succeeds. A change
         /// to it arrives through <see cref="Almedia.OnStatusChanged"/>.
         /// </summary>

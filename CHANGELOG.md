@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.0.1] - 2026-12-18
+
+To upgrade from 1.x, follow the [migration guide](./Documentation~/migration-guide.md). This version migrates your `AlmediaLink` code automatically where it safely can.
+
+### Added
+- Code migration from the `AlmediaLink` API: **Almedia > Code Migration**, or `AlmediaCodeMigration.Run` from the command line. It rewrites what has one safe answer and lists the rest with suggested code. Nothing changes until you start it, and it keeps the originals. See [Migrate the code](./Documentation~/migration-guide.md#migrate-the-code).
+- A project on the `AlmediaLink` API opens in the editor after the update, with warning `ALM001`, so you can run the code migration. Play mode, player builds and command-line test runs stay blocked until the code is migrated. If you get warning `ALM002`, update with the editor closed. See [Let the SDK migrate what it can](./Documentation~/migration-guide.md#let-the-sdk-migrate-what-it-can).
+
+### Changed
+- `Almedia.StartLinking()` and `Almedia.StartOffer()` no longer show in code completion. Existing calls keep working. Call `ShowLink()` and `ShowOffer()` instead: with no popup assigned in Almedia > Settings, they start linking or open the offer screen directly. See [Offers](./Documentation~/integration-guide.md#offers).
+- `ShowOffer()` with no Offer Popup assigned logs a warning once, as `ShowLink()` does with no Link Popup.
+- The code migration now does almost all of the work itself, where 2.0 has an exact equivalent. It rewrites `Engage()`, `NotAvailableReason`, `ScreenAvailability`, status values, `(int)` casts, `Enum` methods, text and screen results, writes `Almedia.ShowLink()` for `LinkPopupController.Show()`, and removes code that used a feature 2.0 removed. What is left for you is listed with the reason. See [Let the SDK migrate what it can](./Documentation~/migration-guide.md#let-the-sdk-migrate-what-it-can).
+- Docs: when you upgrade from 1.x, `Almedia.OnStatusChanged` fires in more cases than `AlmediaLinkSDK.OnStatusChanged` did: also when `CanShowRewardHub` or `CanShowOffer` changes, and when `Initialize` resets the status. Check handlers that act once per event. The code migration does not list them. See [Event differences](./Documentation~/migration-guide.md#event-differences).
+- The Offer Popup no longer says "earn": its title, first step, button and footer have new text.
+- The Google Play Data safety answers in the guide changed: Device or other IDs and Purchase history have more purposes. The SDK sends nothing new. Review your [Google Play Data safety](./Documentation~/integration-guide.md#android---google-play-data-safety) answers.
+
+### Fixed
+- iOS: videos on SDK screens opening only in the fullscreen player, after a tap. They now play inline and autoplay.
+- Android: videos with sound on SDK screens waiting for a tap. They now autoplay.
+- Android: builds failing in projects that turned off Unity's built-in Android JNI module. The package now declares the Unity modules it uses, so Unity turns them on.
+
 ## [2.0.0] - 2026-12-06
 
 To upgrade from 1.x, follow the [migration guide](./Documentation~/migration-guide.md).

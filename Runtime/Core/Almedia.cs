@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using UnityEngine;
 using AlmediaSDK.Bridge;
 using AlmediaSDK.UI;
@@ -8,7 +9,7 @@ namespace AlmediaSDK
 {
     public static class Almedia
     {
-        public static string Version => "2.0.0";
+        public static string Version => "2.0.1";
 
         /// <summary>
         /// The player's current status. Reads <see cref="AlmediaStatus.NotInitialized"/> until the
@@ -406,21 +407,22 @@ namespace AlmediaSDK
         private static void HandleShowLinkRequested() => ShowLink(_linkRequestSource, _linkRequestPopup);
 
         /// <summary>
-        /// Opens the account-linking flow directly, without the link popup. Prefer
-        /// <see cref="ShowLink()"/>. A popup built on <see cref="AlmediaLinkPopupController"/> starts linking
-        /// and reports the tap itself. Call this only from the button of a popup built without it.
+        /// Opens the account-linking flow directly, without the link popup. Use <see cref="ShowLink()"/>
+        /// instead: with the Link Popup slot in Almedia > Settings empty, it starts linking directly too.
         /// </summary>
         /// <remarks>No-op (with a warning) until the SDK is ready - the first
         /// <see cref="OnStatusChanged"/> must have fired.</remarks>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void StartLinking() => StartLinking(AlmediaPlacementType.Popup);
 
         /// <summary>
-        /// Opens the account-linking flow directly and reports where it started from. Prefer
-        /// <see cref="ShowLink()"/>. A null <paramref name="placement"/> reads as
-        /// <see cref="AlmediaPlacementType.Popup"/>.
+        /// Opens the account-linking flow directly and reports where it started from. Use
+        /// <see cref="ShowLink()"/> instead: with the Link Popup slot in Almedia > Settings empty, it starts
+        /// linking directly too. A null <paramref name="placement"/> reads as <see cref="AlmediaPlacementType.Popup"/>.
         /// </summary>
         /// <remarks>No-op (with a warning) until the SDK is ready - the first
         /// <see cref="OnStatusChanged"/> must have fired.</remarks>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void StartLinking(AlmediaPlacementType placement)
         {
             if (!GuardReady()) return;
@@ -447,7 +449,7 @@ namespace AlmediaSDK
         /// <summary>
         /// Presents the offer popup, whose button opens the offer screen. The popup comes from the Offer
         /// Popup slot in Almedia > Settings. With the slot empty, or when the popup fails to open, the
-        /// offer screen opens directly, as <see cref="StartOffer"/> opens it.
+        /// offer screen opens directly.
         /// </summary>
         /// <remarks>
         /// No-op (with a warning) until the SDK is ready. The popup shows only while
@@ -462,8 +464,9 @@ namespace AlmediaSDK
         }
 
         /// <summary>
-        /// Opens the offer screen in a webview directly, without the offer popup. Call this from the
-        /// button of a popup that does not derive from <see cref="AlmediaOfferPopupController"/>.
+        /// Opens the offer screen in a webview directly, without the offer popup. Use
+        /// <see cref="ShowOffer"/> instead: with the Offer Popup slot in Almedia > Settings empty, it opens
+        /// the offer screen directly too.
         /// </summary>
         /// <remarks>
         /// No-op (with a warning) until the SDK is ready. Opens while
@@ -473,6 +476,7 @@ namespace AlmediaSDK
         /// <see cref="AlmediaScreen.Offer"/> and its dismissal is delivered via
         /// <see cref="OnScreenDismissed"/>.
         /// </remarks>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void StartOffer()
         {
             if (!GuardReady()) return;

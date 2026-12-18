@@ -171,19 +171,17 @@ Shows the link popup to a player who can link. The popup's CTA button starts lin
 
 `source` says where the popup opens from. The popup reads it as `Source`, and the [`AlmediaLinkPopupController`](#almedialinkpopupcontroller) events carry it. A `null` source reads as `AlmediaLinkSource.ShowLink`. See [`AlmediaLinkSource`](#almedialinksource).
 
-The popup comes from **Almedia → Settings → Default UI Prefabs → Link Popup** (see [`AlmediaSettings`](#default-ui-prefabs)). With that slot empty, it shows the popup assigned in the Link Popup Override slot of a settings asset from before 1.2.0. With neither assigned, it shows no popup: linking starts directly, and the SDK logs a warning through `OnLog` once. No popup event fires in that case.
+The popup comes from **Almedia → Settings → Default UI Prefabs → Link Popup** (see [`AlmediaSettings`](#default-ui-prefabs)). With that slot empty, it shows the popup assigned in the Link Popup Override slot of a settings asset from before 1.2.0. With neither assigned, it shows no popup: linking starts directly, and the SDK logs a warning through `OnLog` once. No popup event fires in that case. Clear the slot when the game shows its own popup before `ShowLink()`.
 
 A no-op (with a warning) until the SDK is ready. After that, it does nothing, with a log, unless `Status.CanShowLink` is true, whatever the status. It also does nothing while a link popup is already open. A popup that fails to open, for example a Prefab Variant with a missing reference, is removed and reported through `OnLog` at `Error`. It counts no show and fires no event. Linking then starts directly.
 
 #### `static void StartLinking()`
 
-Opens the native account-linking flow directly, without the popup, and reports the `Popup` placement. The same as `StartLinking(AlmediaPlacementType.Popup)`.
+Hidden from code completion; existing calls keep working. Use [`ShowLink()`](#static-void-showlink) instead: with the Link Popup slot empty, it starts linking directly too. Opens the native account-linking flow directly, without the popup, and reports the `Popup` placement. The same as `StartLinking(AlmediaPlacementType.Popup)`.
 
 #### `static void StartLinking(AlmediaPlacementType placement)`
 
-Opens the native account-linking flow directly, without the popup. The `placement` value is analytics metadata - it tells the backend which UI surface drove the call. See [`AlmediaPlacementType`](#almediaplacementtype). A `null` placement reads as `Popup`.
-
-**In the bundled integration, host code does not call this directly.** The `LinkPopup`'s CTA button starts linking for you, whether the popup came from the `LinkButton` prefab or from [`ShowLink()`](#static-void-showlink). A popup built on [`AlmediaLinkPopupController`](#almedialinkpopupcontroller), including a Prefab Variant of `LinkPopup`, starts linking from its own `StartLinking` and reports the tap. Call `Almedia.StartLinking` yourself only from a popup built without it. Such a popup reports no show, tap or dismiss.
+Hidden from code completion; existing calls keep working. Use [`ShowLink()`](#static-void-showlink) instead. Opens the native account-linking flow directly, without the popup. The `placement` value is analytics metadata - it tells the backend which UI surface drove the call. See [`AlmediaPlacementType`](#almediaplacementtype). A `null` placement reads as `Popup`.
 
 A no-op (with a warning logged via `OnLog`) if `Initialize` has not been called, or if the SDK has not yet resolved its first status (the first `OnStatusChanged` has not fired).
 
@@ -197,7 +195,7 @@ Check [`CanShowRewardHub`](#almediastatus) before calling, and gate your entry p
 
 #### `static void ShowOffer()`
 
-Shows the offer popup, whose button opens the offer screen. The popup comes from **Almedia → Settings → Default UI Prefabs → Offer Popup** (see [`AlmediaSettings`](#default-ui-prefabs)). With that slot empty, `ShowOffer()` opens the offer screen directly, as [`StartOffer()`](#static-void-startoffer) does. Clear the slot when the game shows its own popup before calling `ShowOffer()`.
+Shows the offer popup, whose button opens the offer screen. The popup comes from **Almedia → Settings → Default UI Prefabs → Offer Popup** (see [`AlmediaSettings`](#default-ui-prefabs)). With that slot empty, `ShowOffer()` opens the offer screen directly, and the SDK logs a warning through `OnLog` once. Clear the slot when the game shows its own popup before calling `ShowOffer()`.
 
 A no-op (with a warning) until the SDK is ready. The popup shows only while `Status.CanShowOffer` is true; otherwise the call goes on to the offer screen, which then does nothing and logs. No popup shows while another SDK screen is open. The call then goes on to the offer screen and is ignored with a log. It also does nothing while the offer popup is already open. A popup that fails to open, for example a Prefab Variant with a missing reference, is removed and reported through `OnLog` at `Error`. The offer screen then opens directly.
 
@@ -205,7 +203,7 @@ Check [`CanShowOffer`](#almediastatus) before calling, and gate your entry point
 
 #### `static void StartOffer()`
 
-Opens the offer screen in a webview directly, without the offer popup, whatever the Offer Popup slot holds. Call it from the button of a popup built without `AlmediaOfferPopupController`, or where the game opens the offer screen without a popup. When the screen appears, [`OnScreenPresented`](#static-event-actionalmediascreen-onscreenpresented) fires with `AlmediaScreen.Offer`, and its dismissal is reported through [`OnScreenDismissed`](#static-event-actionalmediascreen-almediainappscreenresult-onscreendismissed).
+Hidden from code completion; existing calls keep working. Use [`ShowOffer()`](#static-void-showoffer) instead: with the Offer Popup slot empty, it opens the offer screen directly too. Opens the offer screen in a webview directly, without the offer popup, whatever the Offer Popup slot holds. When the screen appears, [`OnScreenPresented`](#static-event-actionalmediascreen-onscreenpresented) fires with `AlmediaScreen.Offer`, and its dismissal is reported through [`OnScreenDismissed`](#static-event-actionalmediascreen-almediainappscreenresult-onscreendismissed).
 
 A no-op (with a warning) until the SDK is ready. Safe to call in any state: native opens the screen only while an offer is available, whatever the status, and otherwise does nothing with the reason logged through `OnLog` - a no-op call fires neither lifecycle event. Offer availability can change mid-session, so a call that worked earlier may later be a no-op.
 
@@ -226,7 +224,7 @@ Performs the action of `notification`. Call it when the player taps a notificati
 | `OpenWebview` | The page, in the SDK's in-app screen | [`OnScreenPresented`](#static-event-actionalmediascreen-onscreenpresented) with `AlmediaScreen.Notification`, then exactly one [`OnScreenDismissed`](#static-event-actionalmediascreen-almediainappscreenresult-onscreendismissed) |
 | `OpenBrowser` | The URL, in the system browser or in the app that handles it. `mailto:` and `sms:` open a composer | None. The game goes to the background. |
 | `ShowRewardHub` | The reward hub, as [`ShowRewardHub`](#static-void-showrewardhub) does, when `CanShowRewardHub` is set | The pair, with `AlmediaScreen.RewardHub` |
-| `ShowOffer` | The offer screen, as [`StartOffer`](#static-void-startoffer) does, when `CanShowOffer` is set. The offer popup does not show | The pair, with `AlmediaScreen.Offer` |
+| `ShowOffer` | The offer screen, when `CanShowOffer` is set. The offer popup does not show | The pair, with `AlmediaScreen.Offer` |
 | `ShowLink` | The link popup assigned in Almedia > Settings, or linking when none is assigned, as [`ShowLink`](#static-void-showlink) does. Native runs the guards (`Eligible` with a linking URL, no other screen, one tap per second) and counts the tap, then the SDK presents the popup. The link reports the `Notification` placement | Those of the linking the popup starts |
 
 A no-op (with a log through `OnLog`) for a `null` notification, for a notification without an action, and until the SDK is ready. Native also does nothing, with the reason logged through `OnLog`, when the player's status does not allow the action, notifications are disabled or another SDK screen is open. A no-op call fires neither lifecycle event. Only notifications that the SDK delivered through `OnNotificationsReceived` have an action. What opens is always what the backend sent. The SDK records the tap once something opens.
@@ -320,7 +318,7 @@ Fires with the new status whenever [`Status`](#static-almediastatus-status--get-
 
 It also fires with `NotInitialized` when `Initialize` runs with a different configuration after the status had resolved.
 
-Use it both for one-shot setup that should happen once the SDK has resolved (skip `NotInitialized` and use your own guard flag) and for live UI that mirrors the current status. `StartLinking`, `FetchNotifications`, and `StartNotificationPolling` called before the first status are safe no-ops (a warning is logged), so a mistimed call is harmless rather than a crash.
+Use it both for one-shot setup that should happen once the SDK has resolved (skip `NotInitialized` and use your own guard flag) and for live UI that mirrors the current status. `ShowLink`, `FetchNotifications`, and `StartNotificationPolling` called before the first status are safe no-ops (a warning is logged), so a mistimed call is harmless rather than a crash.
 
 #### `static event Action<string> OnLinkCompleted`
 
@@ -397,7 +395,7 @@ Connectivity loss in work the SDK runs on its own - notification polling, event 
 
 Fires when an SDK screen ([`AlmediaScreen`](#almediascreen): the linking webview, the reward hub, an offer, the boost screen, or a notification's page) is now on top of the game - pause gameplay here. It fires at the moment the native container commits to presenting, **before** the page loads, so a slow network cannot delay the pause.
 
-The event fires for every trigger that actually presents a screen: the API methods (`StartLinking`, `ShowRewardHub`, `ShowOffer`, `StartOffer`, `ShowBoost`, `PerformAction`), the `LinkPopup`'s CTA after the `LinkButton` prefab or `ShowLink()` opened it, the `OfferPopup`'s CTA, and a tap on a notification in the bundled notification UI. The popups themselves are not SDK screens and fire neither event.
+The event fires for every trigger that actually presents a screen: the API methods (`ShowLink` and `ShowOffer` with their slot empty, `ShowRewardHub`, `ShowBoost`, `PerformAction`), the `LinkPopup`'s CTA after the `LinkButton` prefab or `ShowLink()` opened it, the `OfferPopup`'s CTA, and a tap on a notification in the bundled notification UI. The popups themselves are not SDK screens and fire neither event.
 
 **Matched-pair guarantee.** Every screen that appears produces exactly one `OnScreenPresented` and, later, exactly one matching [`OnScreenDismissed`](#static-event-actionalmediascreen-almediainappscreenresult-onscreendismissed):
 
@@ -612,9 +610,9 @@ public abstract class AlmediaStatus : IEquatable<AlmediaStatus>
 
 | Member                    | Notes |
 |---------------------------|-------|
-| `CanShowLink`             | [`ShowLink()`](#static-void-showlink) and `StartLinking()` can open linking right now. Holds on every status. It does not promise the linking succeeds. |
+| `CanShowLink`             | [`ShowLink()`](#static-void-showlink) can open linking right now. Holds on every status. It does not promise the linking succeeds. |
 | `CanShowRewardHub`        | `ShowRewardHub()` would present a screen right now. Holds on every status. |
-| `CanShowOffer`            | `StartOffer()` would present a screen right now, and `ShowOffer()` shows the offer popup. Holds on every status. |
+| `CanShowOffer`            | `ShowOffer()` shows the offer popup, or opens the offer screen while the slot is empty, right now. Holds on every status. |
 | `CanShowBoost`            | `ShowBoost()` would present a screen right now. Holds on every status, also for a player who has not linked. A status without it, from a constructor that does not take it, reads `false`. |
 | `NotAvailable.Reason`     | Why the service is not available. See [`AlmediaNotAvailableReason`](#almedianotavailablereason). Never `null`. |
 | `NotAvailable.RawReason`  | The reason exactly as the server sent it. Empty when the server sent none. `Reason` is parsed from it. |
@@ -763,7 +761,7 @@ public sealed class ShowLink      : AlmediaNotificationAction { }
 | `OpenWebview` | `"openWebview"` | `Url` in the SDK's in-app screen. An absolute `http` or `https` URL, or a page sent inline: the native SDK keeps it, and `Url` reads `data:text/html,`. |
 | `OpenBrowser` | `"openBrowser"` | `Url` in the system browser, or in the app that handles it. Also any URI an app opens, such as `mailto:`, `sms:` or an app's own scheme. |
 | `ShowRewardHub` | `"showRewardHub"` | The reward hub, as [`ShowRewardHub`](#static-void-showrewardhub) does. |
-| `ShowOffer` | `"showOffer"` | The offer screen, as [`StartOffer`](#static-void-startoffer) does. |
+| `ShowOffer` | `"showOffer"` | The offer screen, without the offer popup. |
 | `ShowLink` | `"showLink"` | The link popup, as [`ShowLink`](#static-void-showlink) does, once native has run its guards and counted the tap. |
 
 ```csharp
@@ -1236,7 +1234,7 @@ Identifies which SDK screen a lifecycle event is about. Delivered to [`OnScreenP
 |-------------|----------------|---------|
 | `Linking`   | `"linking"`    | The account-linking flow shown in an in-app webview. System-browser linking is not reported. |
 | `RewardHub` | `"reward_hub"` | The reward progression screen ([`ShowRewardHub()`](#static-void-showrewardhub)). |
-| `Offer`     | `"offer"`      | The offer screen ([`StartOffer()`](#static-void-startoffer), or the button of the popup [`ShowOffer()`](#static-void-showoffer) shows). |
+| `Offer`     | `"offer"`      | The offer screen ([`ShowOffer()`](#static-void-showoffer) with the Offer Popup slot empty, or the button of the popup it shows). |
 | `Boost`     | `"boost"`      | The boost screen ([`ShowBoost()`](#static-void-showboostalmediaboostrequest-request)). |
 | `Notification` | `"notification"` | The page of a notification action, opened by [`PerformAction`](#static-void-performactionalmedianotification-notification) or by a tap in the bundled notification UI. |
 
@@ -1252,9 +1250,9 @@ A part of the Link experience a game can declare it hides from its players, thro
 
 | Member          | Wire name         | Disabled means |
 |-----------------|-------------------|----------------|
-| `Linking`       | `"linking"`       | A not-linked player reads `NotAvailable` with reason [`Disabled`](#almedianotavailablereason); `StartLinking()` fails through the existing status check. A linked player is untouched. |
+| `Linking`       | `"linking"`       | A not-linked player reads `NotAvailable` with reason [`Disabled`](#almedianotavailablereason); `ShowLink()` does nothing. A linked player is untouched. |
 | `RewardHub`     | `"reward_hub"`    | `CanShowRewardHub` is false; `ShowRewardHub()` is a no-op; the bundled button hides. |
-| `Offer`         | `"offer"`         | `CanShowOffer` is false; `ShowOffer()` shows no popup and `StartOffer()` is a no-op. |
+| `Offer`         | `"offer"`         | `CanShowOffer` is false; `ShowOffer()` shows no popup and opens nothing. |
 | `Notifications` | `"notifications"` | No Almedia notification reaches the game, in the SDK's UI or through `OnNotificationsReceived`. Reward grants are unaffected. |
 | `Messages`      | `"messages"`      | The whole message stream: notifications, reward grants, progress. No polling, and `FetchNotifications()` reports an error. `StartNotificationPolling()` cannot turn it back on. |
 | `LinkButton`    | `"link_button"`   | The Link button gets no state and no message: `ButtonState` stays `null` and the bundled button stays hidden. |

@@ -1,6 +1,6 @@
 {
   "name": "com.almedia.sdk",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "displayName": "Almedia SDK",
   "description": "Embeds account linking and reward-notification flows from Freecash into Unity-based mobile games. Wraps native iOS and Android plugins via a Unity bridge.",
   "unity": "2022.3",
@@ -20,6 +20,10 @@
   ],
   "dependencies": {
     "com.unity.textmeshpro": "3.0.6",
-    "com.unity.nuget.mono-cecil": "1.11.4"
+    "com.unity.nuget.mono-cecil": "1.11.4",
+    "com.unity.ugui": "1.0.0",
+    "com.unity.modules.androidjni": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0"
   }
 }
